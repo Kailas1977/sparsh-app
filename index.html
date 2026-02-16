@@ -1,1 +1,1178 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>SPARSH Advanced Scrutiny App v31</title><script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.2/papaparse.min.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script><script src="https://cdn.tailwindcss.com"></script><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet"><style> @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');body{font-family:'Inter',sans-serif;}.drag-active{border-color:#2563eb;background-color:#eff6ff;}::-webkit-scrollbar{width:6px;height:6px;}::-webkit-scrollbar-track{background:#f1f5f9;}::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:3px;}::-webkit-scrollbar-thumb:hover{background:#94a3b8;}.loader{border:3px solid #f3f3f3;border-top:3px solid #3498db;border-radius:50%;width:24px;height:24px;animation:spin 1s linear infinite;}@keyframes spin{0%{transform:rotate(0deg);}100%{transform:rotate(360deg);}}.modal{transition:opacity 0.2s ease-in-out;}body.modal-open{overflow:hidden;}.dotted-btn{border:2px dotted #94a3b8;transition:all 0.2s;}.dotted-btn:hover{border-color:#4f46e5;color:#4f46e5;background-color:#eef2ff;}.slicer-active{border-color:#4f46e5 !important;background-color:#eef2ff !important;box-shadow:0 4px 6px -1px rgba(79,70,229,0.1);}.highlight-orange{color:#ea580c;font-weight:700;background-color:#ffedd5;}.clickable-row{cursor:pointer;transition:background-color 0.15s;}.clickable-row:hover{background-color:#e0e7ff !important;}.clickable-row.active-filter{background-color:#dbeafe !important;border-left:3px solid #2563eb;}#toast-container{position:fixed;bottom:20px;right:20px;z-index:100;display:flex;flex-direction:column;gap:10px;pointer-events:none;}.toast{background:#333;color:white;padding:10px 20px;border-radius:8px;font-size:12px;opacity:0;transform:translateY(20px);transition:all 0.3s ease;box-shadow:0 4px 6px rgba(0,0,0,0.1);}.toast.show{opacity:1;transform:translateY(0);}.tab-btn{border-bottom:2px solid transparent;}.tab-btn.active{border-color:#4f46e5;color:#4f46e5;background-color:#f8fafc;}</style></head><body class="bg-slate-50 text-slate-800 h-screen flex flex-col overflow-hidden"><header class="bg-white border-b border-slate-200 px-4 py-2 flex justify-between items-center shadow-sm z-30 flex-shrink-0 h-14"><div class="flex items-center gap-3"><div class="bg-indigo-600 text-white p-1.5 rounded-lg shadow-sm"><i class="fa-solid fa-file-invoice-dollar text-sm"></i></div><div><h1 class="text-sm font-bold text-slate-800">SPARSH Scrutiny</h1></div></div><div class="flex items-center gap-3"><span id="current-district-display" class="hidden px-2 py-0.5 bg-blue-50 text-blue-700 text-[10px] font-bold rounded-full border border-blue-200"><i class="fa-solid fa-location-dot mr-1"></i><span id="header-district-name"></span></span><button onclick="changeDistrict()" id="change-district-btn" class="hidden text-xs text-slate-600 hover:text-indigo-600 transition flex items-center gap-1 bg-white border border-slate-200 hover:border-indigo-300 px-3 py-1 rounded-lg shadow-sm"><i class="fa-solid fa-arrow-left"></i> Change </button><button onclick="window.location.reload()" class="text-xs text-slate-500 hover:text-red-600 transition flex items-center gap-1 bg-slate-100 hover:bg-slate-200 px-2 py-1 rounded-lg"><i class="fa-solid fa-power-off"></i> Reset </button></div></header><main class="flex-1 overflow-hidden p-3 relative w-full h-full flex flex-col"><div id="upload-screen" class="absolute inset-0 z-20 bg-slate-50 flex flex-col items-center justify-center p-6 transition-opacity duration-300"><div id="drop-zone" class="w-full max-w-xl bg-white rounded-2xl border-2 border-dashed border-slate-300 p-8 text-center transition-all cursor-pointer hover:border-indigo-400 hover:bg-slate-50 shadow-sm group"><div class="w-16 h-16 bg-indigo-50 text-indigo-600 rounded-full flex items-center justify-center mx-auto mb-4 group-hover:scale-110 transition-transform"><i class="fa-solid fa-cloud-arrow-up text-2xl"></i></div><h2 class="text-lg font-bold text-slate-800 mb-1">Upload Payment Files</h2><p class="text-slate-500 text-xs mb-4">Drag Folders or Files (Excel/CSV)</p><div class="flex gap-2 justify-center"><button onclick="document.getElementById('file-input').click()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium shadow-md transition-all">Browse Files</button><button onclick="document.getElementById('folder-input').click()" class="bg-white text-indigo-600 border border-indigo-200 hover:bg-indigo-50 px-4 py-2 rounded-lg text-sm font-medium shadow-sm transition-all"><i class="fa-regular fa-folder-open mr-1"></i> Browse Folder</button></div><input type="file" id="file-input" class="hidden" accept=".csv, .xlsx, .xls" multiple><input type="file" id="folder-input" class="hidden" webkitdirectory mozdirectory></div><div id="loading-indicator" class="hidden mt-6 flex-col items-center animate-pulse"><div class="loader mb-2 border-indigo-200 border-t-indigo-600"></div><p class="text-slate-500 text-xs font-medium">Scanning & Processing...</p></div><p id="error-msg" class="text-red-500 mt-4 hidden text-xs bg-red-50 px-3 py-1 rounded border border-red-100"><span id="error-text"></span></p></div><div id="district-screen" class="hidden absolute inset-0 z-20 bg-slate-50 flex flex-col items-center justify-center p-6"><div class="w-full max-w-2xl bg-white rounded-xl border border-slate-200 shadow-xl overflow-hidden flex flex-col max-h-[85vh]"><div class="p-5 border-b border-slate-100 bg-slate-50 text-center flex-shrink-0"><h2 class="text-lg font-bold text-slate-800">Select Data Source</h2></div><div class="p-4 flex flex-col flex-1 min-h-0 bg-slate-50/50"><div class="relative mb-3"><input type="text" id="district-search" placeholder="Type to filter..." class="w-full pl-3 pr-8 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:border-indigo-500 shadow-sm"><button onclick="resetDistrictSearch()" id="dist-search-reset" class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-red-500"><i class="fa-solid fa-circle-xmark"></i></button></div><div class="text-[10px] text-slate-500 mb-2 flex justify-between px-1"><span><i class="fa-solid fa-map-location-dot"></i><span id="district-count-display">0</span> Districts Found</span><span><i class="fa-solid fa-file-lines"></i><span id="file-count-badge">0</span> Files</span></div><div id="district-list" class="flex-1 overflow-y-auto border border-slate-100 rounded-lg scrollbar-thin space-y-2 p-1 bg-slate-50"></div></div></div></div><div id="main-interface" class="hidden flex-col h-full gap-3"><div class="flex border-b border-slate-200 bg-white px-4 flex-shrink-0"><button onclick="switchTab('dashboard')" id="tab-dashboard" class="tab-btn active px-4 py-2 text-sm font-medium text-slate-600 hover:text-indigo-600 transition">Dashboard</button><button onclick="switchTab('insights')" id="tab-insights" class="tab-btn px-4 py-2 text-sm font-medium text-slate-600 hover:text-indigo-600 transition">Insights</button></div><div id="view-dashboard" class="flex-1 flex flex-col min-h-0 gap-3"><div id="stats-container" class="flex gap-3 overflow-x-auto pb-1 flex-shrink-0 h-24 scrollbar-thin px-3"></div><div class="flex-1 min-h-0 grid grid-cols-12 gap-3 overflow-hidden px-3"><div class="col-span-4 flex flex-col gap-3 overflow-hidden"><div class="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden flex flex-col h-40 flex-shrink-0"><div class="px-3 py-1.5 border-b border-slate-100 bg-slate-50"><h3 class="font-bold text-slate-700 text-xs">Bank Summary</h3></div><div class="flex-1 overflow-y-auto p-0 scrollbar-thin"><table class="w-full text-[10px] text-left relative"><thead class="text-slate-500 uppercase bg-slate-50 sticky top-0 z-10"><tr><th class="px-2 py-1 font-semibold">Bank</th><th class="px-2 py-1 text-right font-semibold">No.</th><th class="px-2 py-1 text-right font-semibold">Amt</th></tr></thead><tbody id="bank-summary-body" class="divide-y divide-slate-100"></tbody></table></div></div><div class="bg-white rounded-lg border border-slate-200 shadow-sm p-2 flex-1 flex flex-col min-h-0 overflow-hidden"><h3 class="font-bold text-slate-700 text-[10px] mb-1">Distribution</h3><div class="flex-1 relative min-h-0"><canvas id="bankChart"></canvas></div></div></div><div class="col-span-8 flex flex-col gap-3 overflow-hidden"><div class="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden flex-shrink-0 h-44 flex flex-col"><div class="px-3 py-1.5 border-b border-slate-100 bg-orange-50 flex justify-between items-center"><div class="flex items-center gap-2"><h3 class="font-bold text-orange-800 text-xs flex items-center gap-1"><i class="fa-solid fa-triangle-exclamation"></i> Scrutiny Report</h3><span class="text-[10px] bg-white text-orange-600 px-1.5 py-0.5 rounded border border-orange-200 font-bold" id="flag-badge">0</span></div><div class="flex gap-1 items-center"><input type="text" oninput="handleScrutinySearch(this.value)" placeholder="Search..." class="scrutiny-search pl-1.5 pr-1 py-0.5 border border-orange-200 rounded text-[10px] focus:outline-none focus:border-orange-500 w-24 bg-white"><button onclick="copyScrutinyData()" class="bg-white hover:bg-orange-100 text-orange-600 px-1.5 py-0.5 rounded border border-orange-200 text-[10px] transition" title="Copy"><i class="fa-regular fa-copy"></i></button><button onclick="exportScrutinyExcel()" class="bg-white hover:bg-green-100 text-green-600 px-1.5 py-0.5 rounded border border-green-200 text-[10px] transition" title="Excel"><i class="fa-solid fa-file-excel"></i></button><button onclick="exportScrutinyHTML()" class="bg-white hover:bg-blue-100 text-blue-600 px-1.5 py-0.5 rounded border border-blue-200 text-[10px] transition" title="HTML"><i class="fa-brands fa-html5"></i></button><div class="h-4 w-px bg-orange-200 mx-0.5"></div><button onclick="openScrutinyModal()" class="dotted-btn w-5 h-5 flex items-center justify-center rounded text-slate-400 text-[10px]" title="Full Screen"><i class="fa-solid fa-expand"></i></button></div></div><div id="flags-container" class="flex-1 overflow-y-auto p-0 transition-all scrollbar-thin"><table class="w-full text-[10px] text-left whitespace-nowrap"><thead class="text-slate-500 uppercase bg-slate-50 sticky top-0 z-10 shadow-sm"><tr><th class="px-2 py-1 w-8">Sr.</th><th class="px-2 py-1">List Sr.</th><th class="px-2 py-1">Name</th><th class="px-2 py-1">IFSC</th><th class="px-2 py-1">Acc No</th><th class="px-2 py-1 text-right">Gross</th><th class="px-2 py-1 text-right">Ded.</th><th class="px-2 py-1 text-right">Net</th><th class="px-2 py-1">Issue</th><th class="px-2 py-1">File</th><th class="px-2 py-1">Date</th></tr></thead><tbody id="flags-body" class="divide-y divide-slate-100 bg-orange-50/10"></tbody></table></div></div><div class="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden flex flex-col flex-1 min-h-0"><div class="px-3 py-2 border-b border-slate-100 flex flex-wrap gap-2 justify-between items-center bg-white flex-shrink-0"><div class="flex items-center gap-2"><h3 class="font-bold text-slate-800 text-sm">Records</h3><button onclick="openRecordsModal()" class="dotted-btn w-6 h-6 flex items-center justify-center rounded text-slate-400 text-xs" title="Full Screen"><i class="fa-solid fa-expand"></i></button></div><div class="flex gap-1 relative"><input type="text" id="search-input" placeholder="Search..." class="pl-2 pr-6 py-1 border border-slate-300 rounded text-xs focus:outline-none focus:border-indigo-500 w-32"><button onclick="resetSearch()" id="reset-search-btn" class="hidden absolute right-24 top-1/2 -translate-y-1/2 text-slate-400 hover:text-red-500 text-xs"><i class="fa-solid fa-xmark"></i></button><button onclick="copyTableData()" class="bg-gray-100 hover:bg-gray-200 text-slate-600 px-2 py-1 rounded text-xs font-medium shadow-sm transition flex items-center gap-1"><i class="fa-regular fa-copy"></i></button><button onclick="exportToExcel()" class="bg-green-600 hover:bg-green-700 text-white px-2 py-1 rounded text-xs font-medium shadow-sm transition flex items-center gap-1"><i class="fa-solid fa-file-excel"></i></button><button onclick="exportToHTML()" class="bg-blue-600 hover:bg-blue-700 text-white px-2 py-1 rounded text-xs font-medium shadow-sm transition flex items-center gap-1"><i class="fa-brands fa-html5"></i></button></div></div><div class="overflow-auto flex-1 scrollbar-thin relative"><table class="w-full text-[11px] text-left text-slate-600 whitespace-nowrap"><thead class="text-slate-700 uppercase bg-slate-100 sticky top-0 z-10 shadow-sm"><tr><th class="px-3 py-2 bg-slate-100 w-10">Sr.</th><th class="px-3 py-2 bg-slate-100 cursor-pointer" onclick="sortTable('name')">Name</th><th class="px-3 py-2 bg-slate-100">Bank</th><th class="px-3 py-2 bg-slate-100">IFSC</th><th class="px-3 py-2 bg-slate-100">Acc No</th><th class="px-3 py-2 bg-slate-100 text-right cursor-pointer" onclick="sortTable('gross')">Gross</th><th class="px-3 py-2 bg-slate-100 text-right">Ded.</th><th class="px-3 py-2 bg-slate-100 text-right cursor-pointer" onclick="sortTable('net')">Net</th><th class="px-3 py-2 bg-slate-100 w-20">File</th></tr></thead><tbody id="main-table-body" class="divide-y divide-slate-100"></tbody></table></div><div class="px-3 py-1 bg-slate-50 border-t border-slate-200 text-[10px] text-slate-500 text-right"><span id="table-footer">0 records</span></div></div></div></div></div><div id="view-insights" class="flex-1 flex flex-col min-h-0 hidden gap-3 px-3 pb-3 overflow-y-auto scrollbar-thin"><div id="ins-sec-1" class="bg-white p-3 rounded-lg border border-slate-200 shadow-sm flex-shrink-0 relative group"><div class="flex justify-between items-center mb-2 border-b pb-1"><h3 class="font-bold text-slate-700 text-xs uppercase tracking-wider">1. General Summary</h3><button onclick="openGenericModal('ins-sec-1', 'General Summary')" class="dotted-btn w-5 h-5 flex items-center justify-center rounded text-slate-400 text-[10px] opacity-0 group-hover:opacity-100 transition"><i class="fa-solid fa-expand"></i></button></div><div class="grid grid-cols-6 gap-4 text-center"><div><div class="text-[10px] text-slate-400">Files Uploaded</div><div class="text-lg font-bold text-slate-800" id="ins-total-uploaded">0</div></div><div><div class="text-[10px] text-slate-400">Files w/ Data</div><div class="text-lg font-bold text-indigo-600" id="ins-files-found">0</div></div><div><div class="text-[10px] text-slate-400">Total Records</div><div class="text-lg font-bold text-slate-800" id="ins-total-recs">0</div></div><div><div class="text-[10px] text-slate-400">Total Gross</div><div class="text-sm font-bold text-slate-700" id="ins-total-gross">0</div></div><div><div class="text-[10px] text-slate-400">Total Ded</div><div class="text-sm font-bold text-red-500" id="ins-total-ded">0</div></div><div><div class="text-[10px] text-slate-400">Total Net</div><div class="text-sm font-bold text-green-600" id="ins-total-net">0</div></div></div></div><div id="ins-sec-2" class="bg-white p-3 rounded-lg border border-slate-200 shadow-sm flex-shrink-0 relative group"><div class="flex justify-between items-center mb-2 border-b pb-1"><h3 class="font-bold text-slate-700 text-xs uppercase tracking-wider">2. File-wise Analysis <span class="text-[10px] text-slate-400 font-normal ml-2">(Click row to filter details)</span></h3><button onclick="openGenericModal('ins-sec-2', 'File-wise Analysis')" class="dotted-btn w-5 h-5 flex items-center justify-center rounded text-slate-400 text-[10px] opacity-0 group-hover:opacity-100 transition"><i class="fa-solid fa-expand"></i></button></div><div class="overflow-x-auto"><table class="w-full text-xs text-left"><thead class="bg-slate-50 text-slate-500 font-semibold"><tr><th class="p-2">File No.</th><th class="p-2">Date</th><th class="p-2 text-right">Recurrences</th><th class="p-2 text-right">Records</th><th class="p-2 text-right">Gross</th><th class="p-2 text-right">Ded</th><th class="p-2 text-right">Net</th></tr></thead><tbody id="ins-filewise-body" class="divide-y divide-slate-100"></tbody></table></div></div><div id="ins-sec-3" class="bg-white p-3 rounded-lg border border-slate-200 shadow-sm flex-shrink-0 relative group"><div class="flex justify-between items-center mb-2 border-b pb-1"><h3 class="font-bold text-slate-700 text-xs uppercase tracking-wider">3. Deep Analysis (Recurrence) <span class="text-[10px] text-slate-400 font-normal ml-2">(Click row to filter details)</span></h3><button onclick="openGenericModal('ins-sec-3', 'Deep Analysis')" class="dotted-btn w-5 h-5 flex items-center justify-center rounded text-slate-400 text-[10px] opacity-0 group-hover:opacity-100 transition"><i class="fa-solid fa-expand"></i></button></div><div id="ins-deep-analysis-container" class="space-y-4"></div></div><div id="ins-sec-4" class="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden flex flex-col min-h-[300px] relative group"><div class="p-3 border-b bg-slate-50 flex justify-between items-center"><div class="flex items-center gap-2"><h3 class="font-bold text-slate-700 text-xs uppercase tracking-wider">4. Detailed Records (Recurrence-wise)</h3><button onclick="clearInsightsFilter()" id="ins-filter-clear-btn" class="hidden text-[10px] text-red-600 hover:bg-red-50 px-2 py-0.5 rounded border border-red-200"><i class="fa-solid fa-xmark mr-1"></i>Clear Filter</button></div><div class="flex gap-2"><button onclick="copyInsights()" class="text-[10px] bg-white hover:bg-slate-100 border p-1 rounded">Copy</button><button onclick="exportInsightsExcel()" class="text-[10px] bg-green-50 hover:bg-green-100 text-green-700 border border-green-200 p-1 rounded">Excel</button><button onclick="exportInsightsHTML()" class="text-[10px] bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 p-1 rounded">HTML</button><button onclick="openGenericModal('ins-sec-4', 'Detailed Records')" class="dotted-btn w-6 h-6 flex items-center justify-center rounded text-slate-400 text-xs opacity-0 group-hover:opacity-100 transition"><i class="fa-solid fa-expand"></i></button></div></div><div class="flex-1 overflow-auto scrollbar-thin"><table class="w-full text-xs text-left whitespace-nowrap"><thead class="text-slate-700 uppercase bg-slate-100 sticky top-0 z-10"><tr><th class="px-4 py-2 w-10">Sr</th><th class="px-4 py-2 w-16">Rec #</th><th class="px-4 py-2">List Sr</th><th class="px-4 py-2">Name</th><th class="px-4 py-2">Bank</th><th class="px-4 py-2">IFSC</th><th class="px-4 py-2">Acc No</th><th class="px-4 py-2 text-right">Gross</th><th class="px-4 py-2 text-right">Ded</th><th class="px-4 py-2 text-right">Net</th><th class="px-4 py-2">File</th><th class="px-4 py-2">Date</th><th class="px-4 py-2">Group (Editable)</th></tr></thead><tbody id="insights-body"></tbody></table></div></div></div></div></main><div id="records-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4"><div class="bg-white w-full h-full rounded-xl shadow-2xl flex flex-col overflow-hidden animate-fade-in-up"><div class="px-4 py-3 border-b border-slate-200 flex justify-between items-center bg-slate-50 flex-shrink-0"><div class="flex items-center gap-2"><h2 class="text-lg font-bold text-slate-800 flex items-center gap-2"><i class="fa-solid fa-table-list text-indigo-600"></i> Full Records</h2></div><div class="flex items-center gap-3"><div class="relative"><input type="text" id="modal-search-input" placeholder="Search..." class="pl-3 pr-8 py-1.5 border border-slate-300 rounded text-sm focus:outline-none focus:border-indigo-500 w-64 shadow-sm"><i class="fa-solid fa-magnifying-glass absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"></i></div><button onclick="copyTableData()" class="bg-gray-100 hover:bg-gray-200 text-slate-600 px-3 py-1.5 rounded text-sm font-medium shadow-sm transition flex items-center gap-2"><i class="fa-regular fa-copy"></i></button><button onclick="exportToExcel()" class="bg-green-600 hover:bg-green-700 text-white px-3 py-1.5 rounded text-sm font-medium shadow-sm transition flex items-center gap-2"><i class="fa-solid fa-file-excel"></i> Excel</button><button onclick="exportToHTML()" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded text-sm font-medium shadow-sm transition flex items-center gap-2"><i class="fa-brands fa-html5"></i> HTML</button><div class="h-6 w-px bg-slate-300 mx-1"></div><button onclick="closeRecordsModal()" class="text-slate-500 hover:text-red-600 p-1.5 rounded-full hover:bg-slate-200 transition"><i class="fa-solid fa-xmark text-xl"></i></button></div></div><div class="bg-slate-50 border-b border-slate-200 p-3 flex-shrink-0"><div id="modal-stats-container" class="flex gap-3 overflow-x-auto pb-2 scrollbar-thin"></div></div><div class="flex-1 overflow-auto p-0 scrollbar-thin"><table class="w-full text-xs text-left text-slate-600 whitespace-nowrap"><thead class="text-slate-700 uppercase bg-slate-100 sticky top-0 z-10 shadow-sm"><tr><th class="px-4 py-3">Sr.No.</th><th class="px-4 py-3">List Sr.</th><th class="px-4 py-3">Name</th><th class="px-4 py-3">District</th><th class="px-4 py-3">Bank</th><th class="px-4 py-3">IFSC</th><th class="px-4 py-3">Account No</th><th class="px-4 py-3 text-right">Gross Amt</th><th class="px-4 py-3 text-right">Deduction</th><th class="px-4 py-3 text-right">Net Amt</th><th class="px-4 py-3">File</th><th class="px-4 py-3">Date</th></tr></thead><tbody id="modal-table-body" class="divide-y divide-slate-100"></tbody></table></div><div class="px-4 py-2 bg-slate-50 border-t border-slate-200 text-xs text-slate-500 flex justify-between"><span id="modal-footer-info">Showing records</span><span id="modal-record-count">0 Records</span></div></div></div><div id="scrutiny-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4"><div class="bg-white w-full h-full rounded-xl shadow-2xl flex flex-col overflow-hidden animate-fade-in-up"><div class="px-4 py-3 border-b border-slate-200 flex justify-between items-center bg-orange-50 flex-shrink-0"><div class="flex items-center gap-2"><h2 class="text-lg font-bold text-orange-800 flex items-center gap-2"><i class="fa-solid fa-triangle-exclamation"></i> Scrutiny Report</h2></div><div class="flex items-center gap-3"><div class="relative"><input type="text" oninput="handleScrutinySearch(this.value)" placeholder="Search Scrutiny..." class="scrutiny-search pl-3 pr-8 py-1.5 border border-slate-300 rounded text-sm focus:outline-none focus:border-indigo-500 w-64 shadow-sm"><i class="fa-solid fa-magnifying-glass absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"></i></div><button onclick="copyScrutinyData()" class="bg-white hover:bg-orange-100 text-orange-600 px-3 py-1.5 rounded text-sm font-medium shadow-sm border border-orange-200 transition flex items-center gap-2"><i class="fa-regular fa-copy"></i></button><button onclick="exportScrutinyExcel()" class="bg-white hover:bg-green-100 text-green-600 px-3 py-1.5 rounded text-sm font-medium shadow-sm border border-green-200 transition flex items-center gap-2"><i class="fa-solid fa-file-excel"></i> Excel</button><button onclick="exportScrutinyHTML()" class="bg-white hover:bg-blue-100 text-blue-600 px-3 py-1.5 rounded text-sm font-medium shadow-sm border border-blue-200 transition flex items-center gap-2"><i class="fa-brands fa-html5"></i> HTML</button><div class="h-6 w-px bg-slate-300 mx-1"></div><button onclick="closeScrutinyModal()" class="text-slate-500 hover:text-red-600 p-1.5 rounded-full hover:bg-slate-200 transition"><i class="fa-solid fa-xmark text-xl"></i></button></div></div><div class="flex-1 overflow-auto p-0 scrollbar-thin"><table class="w-full text-xs text-left text-slate-600 whitespace-nowrap"><thead class="text-slate-700 uppercase bg-slate-100 sticky top-0 z-10 shadow-sm"><tr><th class="px-4 py-3">Sr.</th><th class="px-4 py-3">List Sr.</th><th class="px-4 py-3">Name</th><th class="px-4 py-3">IFSC</th><th class="px-4 py-3">Account No</th><th class="px-4 py-3 text-right">Gross</th><th class="px-4 py-3 text-right">Ded.</th><th class="px-4 py-3 text-right">Net</th><th class="px-4 py-3">Issue</th><th class="px-4 py-3">File</th><th class="px-4 py-3">District</th><th class="px-4 py-3">Date</th></tr></thead><tbody id="scrutiny-modal-body" class="divide-y divide-slate-100 bg-orange-50/10"></tbody></table></div></div></div><div id="generic-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4"><div class="bg-white w-full h-full rounded-xl shadow-2xl flex flex-col overflow-hidden animate-fade-in-up"><div class="px-4 py-3 border-b border-slate-200 flex justify-between items-center bg-slate-50 flex-shrink-0"><h2 id="generic-modal-title" class="text-lg font-bold text-slate-800"></h2><button onclick="closeGenericModal()" class="text-slate-500 hover:text-red-600 p-1.5 rounded-full hover:bg-slate-200 transition"><i class="fa-solid fa-xmark text-xl"></i></button></div><div id="generic-modal-content" class="flex-1 overflow-auto p-4 scrollbar-thin"></div></div></div><div id="toast-container"></div><script> const state = { allData: [], availableDistricts: new Set(), processedFileIds: new Set(), selectedDistrict: null, districtData: [], filteredData: [], filesProcessedCount: 0, flags: [], filteredFlags: [], bankStats: {}, sort: { key: null, dir: null }, currentSearch: '', scrutinySearch: '', globalIndexCounter: 0, activeFileFilter: null, insightsData: [], insightsLabels: {}, insightsFilter: null }; let bankChartInstance = null; const chartColors = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#6366f1', '#14b8a6']; const recurrenceColors = ['text-black', 'text-blue-600', 'text-red-600', 'text-green-600', 'text-purple-600', 'text-orange-600']; const dropZone = document.getElementById('drop-zone'); const fileInput = document.getElementById('file-input'); const folderInput = document.getElementById('folder-input'); const uploadScreen = document.getElementById('upload-screen'); const districtScreen = document.getElementById('district-screen'); const mainInterface = document.getElementById('main-interface'); const recordsModal = document.getElementById('records-modal'); const scrutinyModal = document.getElementById('scrutiny-modal'); const genericModal = document.getElementById('generic-modal'); const districtSearchInput = document.getElementById('district-search'); const districtList = document.getElementById('district-list'); function showToast(message) { const container = document.getElementById('toast-container'); const toast = document.createElement('div'); toast.className = 'toast'; toast.textContent = message; container.appendChild(toast); toast.offsetHeight; requestAnimationFrame(() => toast.classList.add('show')); setTimeout(() => { toast.classList.remove('show'); setTimeout(() => toast.remove(), 300); }, 3000); } </script></body></html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SPARSH Advanced Scrutiny App v31</title>
+    <!-- CSV Parser -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.2/papaparse.min.js"></script>
+    <!-- Excel Parser (SheetJS) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <!-- Chart.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome -->
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .drag-active { border-color: #2563eb; background-color: #eff6ff; }
+        
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        
+        /* Loader Animation */
+        .loader { border: 3px solid #f3f3f3; border-top: 3px solid #3498db; border-radius: 50%; width: 24px; height: 24px; animation: spin 1s linear infinite; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        /* Modal Transition */
+        .modal { transition: opacity 0.2s ease-in-out; }
+        body.modal-open { overflow: hidden; }
+        
+        /* Dotted Box Button */
+        .dotted-btn { border: 2px dotted #94a3b8; transition: all 0.2s; }
+        .dotted-btn:hover { border-color: #4f46e5; color: #4f46e5; background-color: #eef2ff; }
+
+        /* Slicer Card Active State */
+        .slicer-active {
+            border-color: #4f46e5 !important;
+            background-color: #eef2ff !important;
+            box-shadow: 0 4px 6px -1px rgba(79, 70, 229, 0.1);
+        }
+        
+        /* Orange Highlight for Search */
+        .highlight-orange { color: #ea580c; font-weight: 700; background-color: #ffedd5; }
+
+        /* Clickable Row in Analysis */
+        .clickable-row { cursor: pointer; transition: background-color 0.15s; }
+        .clickable-row:hover { background-color: #e0e7ff !important; }
+        .clickable-row.active-filter { background-color: #dbeafe !important; border-left: 3px solid #2563eb; }
+
+        /* Toast Notification */
+        #toast-container {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            pointer-events: none;
+        }
+        .toast {
+            background: #333;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-size: 12px;
+            opacity: 0;
+            transform: translateY(20px);
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .toast.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        
+        /* Tab Navigation */
+        .tab-btn { border-bottom: 2px solid transparent; }
+        .tab-btn.active { border-color: #4f46e5; color: #4f46e5; background-color: #f8fafc; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 h-screen flex flex-col overflow-hidden">
+
+    <!-- Header -->
+    <header class="bg-white border-b border-slate-200 px-4 py-2 flex justify-between items-center shadow-sm z-30 flex-shrink-0 h-14">
+        <div class="flex items-center gap-3">
+            <div class="bg-indigo-600 text-white p-1.5 rounded-lg shadow-sm">
+                <i class="fa-solid fa-file-invoice-dollar text-sm"></i>
+            </div>
+            <div>
+                <h1 class="text-sm font-bold text-slate-800">SPARSH Scrutiny</h1>
+            </div>
+        </div>
+        <div class="flex items-center gap-3">
+            <span id="current-district-display" class="hidden px-2 py-0.5 bg-blue-50 text-blue-700 text-[10px] font-bold rounded-full border border-blue-200">
+                <i class="fa-solid fa-location-dot mr-1"></i> <span id="header-district-name"></span>
+            </span>
+            <button onclick="changeDistrict()" id="change-district-btn" class="hidden text-xs text-slate-600 hover:text-indigo-600 transition flex items-center gap-1 bg-white border border-slate-200 hover:border-indigo-300 px-3 py-1 rounded-lg shadow-sm">
+                <i class="fa-solid fa-arrow-left"></i> Change
+            </button>
+            <button onclick="window.location.reload()" class="text-xs text-slate-500 hover:text-red-600 transition flex items-center gap-1 bg-slate-100 hover:bg-slate-200 px-2 py-1 rounded-lg">
+                <i class="fa-solid fa-power-off"></i> Reset
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 overflow-hidden p-3 relative w-full h-full flex flex-col">
+        
+        <!-- STEP 1: Upload Zone -->
+        <div id="upload-screen" class="absolute inset-0 z-20 bg-slate-50 flex flex-col items-center justify-center p-6 transition-opacity duration-300">
+            <div id="drop-zone" class="w-full max-w-xl bg-white rounded-2xl border-2 border-dashed border-slate-300 p-8 text-center transition-all cursor-pointer hover:border-indigo-400 hover:bg-slate-50 shadow-sm group">
+                <div class="w-16 h-16 bg-indigo-50 text-indigo-600 rounded-full flex items-center justify-center mx-auto mb-4 group-hover:scale-110 transition-transform">
+                    <i class="fa-solid fa-cloud-arrow-up text-2xl"></i>
+                </div>
+                <h2 class="text-lg font-bold text-slate-800 mb-1">Upload Payment Files</h2>
+                <p class="text-slate-500 text-xs mb-4">Drag Folders or Files (Excel/CSV)</p>
+                
+                <div class="flex gap-2 justify-center">
+                    <button onclick="document.getElementById('file-input').click()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg text-sm font-medium shadow-md transition-all">Browse Files</button>
+                    <button onclick="document.getElementById('folder-input').click()" class="bg-white text-indigo-600 border border-indigo-200 hover:bg-indigo-50 px-4 py-2 rounded-lg text-sm font-medium shadow-sm transition-all"><i class="fa-regular fa-folder-open mr-1"></i> Browse Folder</button>
+                </div>
+
+                <input type="file" id="file-input" class="hidden" accept=".csv, .xlsx, .xls" multiple>
+                <input type="file" id="folder-input" class="hidden" webkitdirectory mozdirectory>
+            </div>
+            <div id="loading-indicator" class="hidden mt-6 flex-col items-center animate-pulse">
+                <div class="loader mb-2 border-indigo-200 border-t-indigo-600"></div>
+                <p class="text-slate-500 text-xs font-medium">Scanning & Processing...</p>
+            </div>
+            <p id="error-msg" class="text-red-500 mt-4 hidden text-xs bg-red-50 px-3 py-1 rounded border border-red-100"><span id="error-text"></span></p>
+        </div>
+
+        <!-- STEP 2: Custom District Selection -->
+        <div id="district-screen" class="hidden absolute inset-0 z-20 bg-slate-50 flex flex-col items-center justify-center p-6">
+            <div class="w-full max-w-2xl bg-white rounded-xl border border-slate-200 shadow-xl overflow-hidden flex flex-col max-h-[85vh]">
+                <div class="p-5 border-b border-slate-100 bg-slate-50 text-center flex-shrink-0">
+                    <h2 class="text-lg font-bold text-slate-800">Select Data Source</h2>
+                </div>
+                
+                <div class="p-4 flex flex-col flex-1 min-h-0 bg-slate-50/50">
+                    
+                    <!-- Dynamic Search Box -->
+                    <div class="relative mb-3">
+                        <input type="text" id="district-search" placeholder="Type to filter..." class="w-full pl-3 pr-8 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:border-indigo-500 shadow-sm">
+                        <button onclick="resetDistrictSearch()" id="dist-search-reset" class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-red-500"><i class="fa-solid fa-circle-xmark"></i></button>
+                    </div>
+                    
+                    <!-- Stats below dropdown -->
+                    <div class="text-[10px] text-slate-500 mb-2 flex justify-between px-1">
+                        <span><i class="fa-solid fa-map-location-dot"></i> <span id="district-count-display">0</span> Districts Found</span>
+                        <span><i class="fa-solid fa-file-lines"></i> <span id="file-count-badge">0</span> Files</span>
+                    </div>
+
+                    <!-- List Container -->
+                    <div id="district-list" class="flex-1 overflow-y-auto border border-slate-100 rounded-lg scrollbar-thin space-y-2 p-1 bg-slate-50">
+                        <!-- Items injected here -->
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- STEP 3: Dashboard & Insights Container -->
+        <div id="main-interface" class="hidden flex-col h-full gap-3">
+            
+            <!-- Tab Navigation -->
+            <div class="flex border-b border-slate-200 bg-white px-4 flex-shrink-0">
+                <button onclick="switchTab('dashboard')" id="tab-dashboard" class="tab-btn active px-4 py-2 text-sm font-medium text-slate-600 hover:text-indigo-600 transition">Dashboard</button>
+                <button onclick="switchTab('insights')" id="tab-insights" class="tab-btn px-4 py-2 text-sm font-medium text-slate-600 hover:text-indigo-600 transition">Insights</button>
+            </div>
+
+            <!-- DASHBOARD TAB -->
+            <div id="view-dashboard" class="flex-1 flex flex-col min-h-0 gap-3">
+                <!-- Dashboard Stats Slicers -->
+                <div id="stats-container" class="flex gap-3 overflow-x-auto pb-1 flex-shrink-0 h-24 scrollbar-thin px-3"></div>
+
+                <div class="flex-1 min-h-0 grid grid-cols-12 gap-3 overflow-hidden px-3">
+                    <!-- Left: Bank Data -->
+                    <div class="col-span-4 flex flex-col gap-3 overflow-hidden">
+                        <div class="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden flex flex-col h-40 flex-shrink-0">
+                            <div class="px-3 py-1.5 border-b border-slate-100 bg-slate-50"><h3 class="font-bold text-slate-700 text-xs">Bank Summary</h3></div>
+                            <div class="flex-1 overflow-y-auto p-0 scrollbar-thin">
+                                <table class="w-full text-[10px] text-left relative"><thead class="text-slate-500 uppercase bg-slate-50 sticky top-0 z-10"><tr><th class="px-2 py-1 font-semibold">Bank</th><th class="px-2 py-1 text-right font-semibold">No.</th><th class="px-2 py-1 text-right font-semibold">Amt</th></tr></thead><tbody id="bank-summary-body" class="divide-y divide-slate-100"></tbody></table>
+                            </div>
+                        </div>
+                        <div class="bg-white rounded-lg border border-slate-200 shadow-sm p-2 flex-1 flex flex-col min-h-0 overflow-hidden">
+                            <h3 class="font-bold text-slate-700 text-[10px] mb-1">Distribution</h3>
+                            <div class="flex-1 relative min-h-0"><canvas id="bankChart"></canvas></div>
+                        </div>
+                    </div>
+
+                    <!-- Right: Scrutiny & Records -->
+                    <div class="col-span-8 flex flex-col gap-3 overflow-hidden">
+                        <div class="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden flex-shrink-0 h-44 flex flex-col">
+                             <div class="px-3 py-1.5 border-b border-slate-100 bg-orange-50 flex justify-between items-center">
+                                <div class="flex items-center gap-2">
+                                    <h3 class="font-bold text-orange-800 text-xs flex items-center gap-1"><i class="fa-solid fa-triangle-exclamation"></i> Scrutiny Report</h3>
+                                    <span class="text-[10px] bg-white text-orange-600 px-1.5 py-0.5 rounded border border-orange-200 font-bold" id="flag-badge">0</span>
+                                </div>
+                                <div class="flex gap-1 items-center">
+                                    <input type="text" oninput="handleScrutinySearch(this.value)" placeholder="Search..." class="scrutiny-search pl-1.5 pr-1 py-0.5 border border-orange-200 rounded text-[10px] focus:outline-none focus:border-orange-500 w-24 bg-white">
+                                    <button onclick="copyScrutinyData()" class="bg-white hover:bg-orange-100 text-orange-600 px-1.5 py-0.5 rounded border border-orange-200 text-[10px] transition" title="Copy"><i class="fa-regular fa-copy"></i></button>
+                                    <button onclick="exportScrutinyExcel()" class="bg-white hover:bg-green-100 text-green-600 px-1.5 py-0.5 rounded border border-green-200 text-[10px] transition" title="Excel"><i class="fa-solid fa-file-excel"></i></button>
+                                    <button onclick="exportScrutinyHTML()" class="bg-white hover:bg-blue-100 text-blue-600 px-1.5 py-0.5 rounded border border-blue-200 text-[10px] transition" title="HTML"><i class="fa-brands fa-html5"></i></button>
+                                    <div class="h-4 w-px bg-orange-200 mx-0.5"></div>
+                                    <button onclick="openScrutinyModal()" class="dotted-btn w-5 h-5 flex items-center justify-center rounded text-slate-400 text-[10px]" title="Full Screen"><i class="fa-solid fa-expand"></i></button>
+                                </div>
+                            </div>
+                            <div id="flags-container" class="flex-1 overflow-y-auto p-0 transition-all scrollbar-thin">
+                                <table class="w-full text-[10px] text-left whitespace-nowrap"><thead class="text-slate-500 uppercase bg-slate-50 sticky top-0 z-10 shadow-sm"><tr><th class="px-2 py-1 w-8">Sr.</th><th class="px-2 py-1">List Sr.</th><th class="px-2 py-1">Name</th><th class="px-2 py-1">IFSC</th><th class="px-2 py-1">Acc No</th><th class="px-2 py-1 text-right">Gross</th><th class="px-2 py-1 text-right">Ded.</th><th class="px-2 py-1 text-right">Net</th><th class="px-2 py-1">Issue</th><th class="px-2 py-1">File</th><th class="px-2 py-1">Date</th></tr></thead><tbody id="flags-body" class="divide-y divide-slate-100 bg-orange-50/10"></tbody></table>
+                            </div>
+                        </div>
+
+                        <div class="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden flex flex-col flex-1 min-h-0">
+                            <div class="px-3 py-2 border-b border-slate-100 flex flex-wrap gap-2 justify-between items-center bg-white flex-shrink-0">
+                                <div class="flex items-center gap-2">
+                                    <h3 class="font-bold text-slate-800 text-sm">Records</h3>
+                                    <button onclick="openRecordsModal()" class="dotted-btn w-6 h-6 flex items-center justify-center rounded text-slate-400 text-xs" title="Full Screen"><i class="fa-solid fa-expand"></i></button>
+                                </div>
+                                <div class="flex gap-1 relative">
+                                    <input type="text" id="search-input" placeholder="Search..." class="pl-2 pr-6 py-1 border border-slate-300 rounded text-xs focus:outline-none focus:border-indigo-500 w-32">
+                                    <button onclick="resetSearch()" id="reset-search-btn" class="hidden absolute right-24 top-1/2 -translate-y-1/2 text-slate-400 hover:text-red-500 text-xs"><i class="fa-solid fa-xmark"></i></button>
+                                    <button onclick="copyTableData()" class="bg-gray-100 hover:bg-gray-200 text-slate-600 px-2 py-1 rounded text-xs font-medium shadow-sm transition flex items-center gap-1"><i class="fa-regular fa-copy"></i></button>
+                                    <button onclick="exportToExcel()" class="bg-green-600 hover:bg-green-700 text-white px-2 py-1 rounded text-xs font-medium shadow-sm transition flex items-center gap-1"><i class="fa-solid fa-file-excel"></i></button>
+                                    <button onclick="exportToHTML()" class="bg-blue-600 hover:bg-blue-700 text-white px-2 py-1 rounded text-xs font-medium shadow-sm transition flex items-center gap-1"><i class="fa-brands fa-html5"></i></button>
+                                </div>
+                            </div>
+                            <div class="overflow-auto flex-1 scrollbar-thin relative">
+                                <table class="w-full text-[11px] text-left text-slate-600 whitespace-nowrap"><thead class="text-slate-700 uppercase bg-slate-100 sticky top-0 z-10 shadow-sm"><tr><th class="px-3 py-2 bg-slate-100 w-10">Sr.</th><th class="px-3 py-2 bg-slate-100 cursor-pointer" onclick="sortTable('name')">Name</th><th class="px-3 py-2 bg-slate-100">Bank</th><th class="px-3 py-2 bg-slate-100">IFSC</th><th class="px-3 py-2 bg-slate-100">Acc No</th><th class="px-3 py-2 bg-slate-100 text-right cursor-pointer" onclick="sortTable('gross')">Gross</th><th class="px-3 py-2 bg-slate-100 text-right">Ded.</th><th class="px-3 py-2 bg-slate-100 text-right cursor-pointer" onclick="sortTable('net')">Net</th><th class="px-3 py-2 bg-slate-100 w-20">File</th></tr></thead><tbody id="main-table-body" class="divide-y divide-slate-100"></tbody></table>
+                            </div>
+                            <div class="px-3 py-1 bg-slate-50 border-t border-slate-200 text-[10px] text-slate-500 text-right"><span id="table-footer">0 records</span></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- INSIGHTS TAB -->
+            <div id="view-insights" class="flex-1 flex flex-col min-h-0 hidden gap-3 px-3 pb-3 overflow-y-auto scrollbar-thin">
+                 
+                 <!-- 1. General Summary -->
+                 <div id="ins-sec-1" class="bg-white p-3 rounded-lg border border-slate-200 shadow-sm flex-shrink-0 relative group">
+                     <div class="flex justify-between items-center mb-2 border-b pb-1">
+                        <h3 class="font-bold text-slate-700 text-xs uppercase tracking-wider">1. General Summary</h3>
+                        <button onclick="openGenericModal('ins-sec-1', 'General Summary')" class="dotted-btn w-5 h-5 flex items-center justify-center rounded text-slate-400 text-[10px] opacity-0 group-hover:opacity-100 transition"><i class="fa-solid fa-expand"></i></button>
+                     </div>
+                     <div class="grid grid-cols-6 gap-4 text-center">
+                        <div><div class="text-[10px] text-slate-400">Files Uploaded</div><div class="text-lg font-bold text-slate-800" id="ins-total-uploaded">0</div></div>
+                        <div><div class="text-[10px] text-slate-400">Files w/ Data</div><div class="text-lg font-bold text-indigo-600" id="ins-files-found">0</div></div>
+                        <div><div class="text-[10px] text-slate-400">Total Records</div><div class="text-lg font-bold text-slate-800" id="ins-total-recs">0</div></div>
+                        <div><div class="text-[10px] text-slate-400">Total Gross</div><div class="text-sm font-bold text-slate-700" id="ins-total-gross">0</div></div>
+                        <div><div class="text-[10px] text-slate-400">Total Ded</div><div class="text-sm font-bold text-red-500" id="ins-total-ded">0</div></div>
+                        <div><div class="text-[10px] text-slate-400">Total Net</div><div class="text-sm font-bold text-green-600" id="ins-total-net">0</div></div>
+                     </div>
+                 </div>
+
+                 <!-- 2. File-wise Analysis -->
+                 <div id="ins-sec-2" class="bg-white p-3 rounded-lg border border-slate-200 shadow-sm flex-shrink-0 relative group">
+                    <div class="flex justify-between items-center mb-2 border-b pb-1">
+                        <h3 class="font-bold text-slate-700 text-xs uppercase tracking-wider">2. File-wise Analysis <span class="text-[10px] text-slate-400 font-normal ml-2">(Click row to filter details)</span></h3>
+                        <button onclick="openGenericModal('ins-sec-2', 'File-wise Analysis')" class="dotted-btn w-5 h-5 flex items-center justify-center rounded text-slate-400 text-[10px] opacity-0 group-hover:opacity-100 transition"><i class="fa-solid fa-expand"></i></button>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-xs text-left">
+                            <thead class="bg-slate-50 text-slate-500 font-semibold"><tr><th class="p-2">File No.</th><th class="p-2">Date</th><th class="p-2 text-right">Recurrences</th><th class="p-2 text-right">Records</th><th class="p-2 text-right">Gross</th><th class="p-2 text-right">Ded</th><th class="p-2 text-right">Net</th></tr></thead>
+                            <tbody id="ins-filewise-body" class="divide-y divide-slate-100"></tbody>
+                        </table>
+                    </div>
+                 </div>
+
+                 <!-- 3. Deep Analysis (Recurrence) -->
+                 <div id="ins-sec-3" class="bg-white p-3 rounded-lg border border-slate-200 shadow-sm flex-shrink-0 relative group">
+                    <div class="flex justify-between items-center mb-2 border-b pb-1">
+                        <h3 class="font-bold text-slate-700 text-xs uppercase tracking-wider">3. Deep Analysis (Recurrence) <span class="text-[10px] text-slate-400 font-normal ml-2">(Click row to filter details)</span></h3>
+                        <button onclick="openGenericModal('ins-sec-3', 'Deep Analysis')" class="dotted-btn w-5 h-5 flex items-center justify-center rounded text-slate-400 text-[10px] opacity-0 group-hover:opacity-100 transition"><i class="fa-solid fa-expand"></i></button>
+                    </div>
+                    <div id="ins-deep-analysis-container" class="space-y-4">
+                        <!-- Dynamic Content -->
+                    </div>
+                 </div>
+
+                 <!-- 4. Detailed Records -->
+                 <div id="ins-sec-4" class="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden flex flex-col min-h-[300px] relative group">
+                    <div class="p-3 border-b bg-slate-50 flex justify-between items-center">
+                        <div class="flex items-center gap-2">
+                            <h3 class="font-bold text-slate-700 text-xs uppercase tracking-wider">4. Detailed Records (Recurrence-wise)</h3>
+                            <button onclick="clearInsightsFilter()" id="ins-filter-clear-btn" class="hidden text-[10px] text-red-600 hover:bg-red-50 px-2 py-0.5 rounded border border-red-200"><i class="fa-solid fa-xmark mr-1"></i>Clear Filter</button>
+                        </div>
+                        <div class="flex gap-2">
+                            <button onclick="copyInsights()" class="text-[10px] bg-white hover:bg-slate-100 border p-1 rounded">Copy</button>
+                            <button onclick="exportInsightsExcel()" class="text-[10px] bg-green-50 hover:bg-green-100 text-green-700 border border-green-200 p-1 rounded">Excel</button>
+                            <button onclick="exportInsightsHTML()" class="text-[10px] bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 p-1 rounded">HTML</button>
+                            <button onclick="openGenericModal('ins-sec-4', 'Detailed Records')" class="dotted-btn w-6 h-6 flex items-center justify-center rounded text-slate-400 text-xs opacity-0 group-hover:opacity-100 transition"><i class="fa-solid fa-expand"></i></button>
+                        </div>
+                    </div>
+                    <div class="flex-1 overflow-auto scrollbar-thin">
+                        <table class="w-full text-xs text-left whitespace-nowrap">
+                            <thead class="text-slate-700 uppercase bg-slate-100 sticky top-0 z-10">
+                                <tr>
+                                    <th class="px-4 py-2 w-10">Sr</th>
+                                    <th class="px-4 py-2 w-16">Rec #</th>
+                                    <th class="px-4 py-2">List Sr</th>
+                                    <th class="px-4 py-2">Name</th>
+                                    <th class="px-4 py-2">Bank</th>
+                                    <th class="px-4 py-2">IFSC</th>
+                                    <th class="px-4 py-2">Acc No</th>
+                                    <th class="px-4 py-2 text-right">Gross</th>
+                                    <th class="px-4 py-2 text-right">Ded</th>
+                                    <th class="px-4 py-2 text-right">Net</th>
+                                    <th class="px-4 py-2">File</th>
+                                    <th class="px-4 py-2">Date</th>
+                                    <th class="px-4 py-2">Group (Editable)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="insights-body"></tbody>
+                        </table>
+                    </div>
+                 </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Full Screen Records Modal -->
+    <div id="records-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white w-full h-full rounded-xl shadow-2xl flex flex-col overflow-hidden animate-fade-in-up">
+            <div class="px-4 py-3 border-b border-slate-200 flex justify-between items-center bg-slate-50 flex-shrink-0">
+                <div class="flex items-center gap-2">
+                    <h2 class="text-lg font-bold text-slate-800 flex items-center gap-2"><i class="fa-solid fa-table-list text-indigo-600"></i> Full Records</h2>
+                </div>
+                <div class="flex items-center gap-3">
+                    <div class="relative">
+                        <input type="text" id="modal-search-input" placeholder="Search..." class="pl-3 pr-8 py-1.5 border border-slate-300 rounded text-sm focus:outline-none focus:border-indigo-500 w-64 shadow-sm">
+                        <i class="fa-solid fa-magnifying-glass absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                    </div>
+                    <button onclick="copyTableData()" class="bg-gray-100 hover:bg-gray-200 text-slate-600 px-3 py-1.5 rounded text-sm font-medium shadow-sm transition flex items-center gap-2"><i class="fa-regular fa-copy"></i></button>
+                    <button onclick="exportToExcel()" class="bg-green-600 hover:bg-green-700 text-white px-3 py-1.5 rounded text-sm font-medium shadow-sm transition flex items-center gap-2"><i class="fa-solid fa-file-excel"></i> Excel</button>
+                    <button onclick="exportToHTML()" class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded text-sm font-medium shadow-sm transition flex items-center gap-2"><i class="fa-brands fa-html5"></i> HTML</button>
+                    <div class="h-6 w-px bg-slate-300 mx-1"></div>
+                    <button onclick="closeRecordsModal()" class="text-slate-500 hover:text-red-600 p-1.5 rounded-full hover:bg-slate-200 transition"><i class="fa-solid fa-xmark text-xl"></i></button>
+                </div>
+            </div>
+            <div class="bg-slate-50 border-b border-slate-200 p-3 flex-shrink-0"><div id="modal-stats-container" class="flex gap-3 overflow-x-auto pb-2 scrollbar-thin"></div></div>
+            <div class="flex-1 overflow-auto p-0 scrollbar-thin">
+                <table class="w-full text-xs text-left text-slate-600 whitespace-nowrap"><thead class="text-slate-700 uppercase bg-slate-100 sticky top-0 z-10 shadow-sm"><tr><th class="px-4 py-3">Sr.No.</th><th class="px-4 py-3">List Sr.</th><th class="px-4 py-3">Name</th><th class="px-4 py-3">District</th><th class="px-4 py-3">Bank</th><th class="px-4 py-3">IFSC</th><th class="px-4 py-3">Account No</th><th class="px-4 py-3 text-right">Gross Amt</th><th class="px-4 py-3 text-right">Deduction</th><th class="px-4 py-3 text-right">Net Amt</th><th class="px-4 py-3">File</th><th class="px-4 py-3">Date</th></tr></thead><tbody id="modal-table-body" class="divide-y divide-slate-100"></tbody></table>
+            </div>
+            <div class="px-4 py-2 bg-slate-50 border-t border-slate-200 text-xs text-slate-500 flex justify-between"><span id="modal-footer-info">Showing records</span><span id="modal-record-count">0 Records</span></div>
+        </div>
+    </div>
+
+    <!-- Scrutiny Modal -->
+    <div id="scrutiny-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white w-full h-full rounded-xl shadow-2xl flex flex-col overflow-hidden animate-fade-in-up">
+            <div class="px-4 py-3 border-b border-slate-200 flex justify-between items-center bg-orange-50 flex-shrink-0">
+                <div class="flex items-center gap-2"><h2 class="text-lg font-bold text-orange-800 flex items-center gap-2"><i class="fa-solid fa-triangle-exclamation"></i> Scrutiny Report</h2></div>
+                <div class="flex items-center gap-3">
+                    <div class="relative"><input type="text" oninput="handleScrutinySearch(this.value)" placeholder="Search Scrutiny..." class="scrutiny-search pl-3 pr-8 py-1.5 border border-slate-300 rounded text-sm focus:outline-none focus:border-indigo-500 w-64 shadow-sm"><i class="fa-solid fa-magnifying-glass absolute right-3 top-1/2 -translate-y-1/2 text-slate-400"></i></div>
+                    <button onclick="copyScrutinyData()" class="bg-white hover:bg-orange-100 text-orange-600 px-3 py-1.5 rounded text-sm font-medium shadow-sm border border-orange-200 transition flex items-center gap-2"><i class="fa-regular fa-copy"></i></button>
+                    <button onclick="exportScrutinyExcel()" class="bg-white hover:bg-green-100 text-green-600 px-3 py-1.5 rounded text-sm font-medium shadow-sm border border-green-200 transition flex items-center gap-2"><i class="fa-solid fa-file-excel"></i> Excel</button>
+                    <button onclick="exportScrutinyHTML()" class="bg-white hover:bg-blue-100 text-blue-600 px-3 py-1.5 rounded text-sm font-medium shadow-sm border border-blue-200 transition flex items-center gap-2"><i class="fa-brands fa-html5"></i> HTML</button>
+                    <div class="h-6 w-px bg-slate-300 mx-1"></div>
+                    <button onclick="closeScrutinyModal()" class="text-slate-500 hover:text-red-600 p-1.5 rounded-full hover:bg-slate-200 transition"><i class="fa-solid fa-xmark text-xl"></i></button>
+                </div>
+            </div>
+            <div class="flex-1 overflow-auto p-0 scrollbar-thin">
+                <table class="w-full text-xs text-left text-slate-600 whitespace-nowrap"><thead class="text-slate-700 uppercase bg-slate-100 sticky top-0 z-10 shadow-sm"><tr><th class="px-4 py-3">Sr.</th><th class="px-4 py-3">List Sr.</th><th class="px-4 py-3">Name</th><th class="px-4 py-3">IFSC</th><th class="px-4 py-3">Account No</th><th class="px-4 py-3 text-right">Gross</th><th class="px-4 py-3 text-right">Ded.</th><th class="px-4 py-3 text-right">Net</th><th class="px-4 py-3">Issue</th><th class="px-4 py-3">File</th><th class="px-4 py-3">District</th><th class="px-4 py-3">Date</th></tr></thead><tbody id="scrutiny-modal-body" class="divide-y divide-slate-100 bg-orange-50/10"></tbody></table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Generic Insights Modal -->
+    <div id="generic-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white w-full h-full rounded-xl shadow-2xl flex flex-col overflow-hidden animate-fade-in-up">
+            <div class="px-4 py-3 border-b border-slate-200 flex justify-between items-center bg-slate-50 flex-shrink-0">
+                <h2 id="generic-modal-title" class="text-lg font-bold text-slate-800"></h2>
+                <button onclick="closeGenericModal()" class="text-slate-500 hover:text-red-600 p-1.5 rounded-full hover:bg-slate-200 transition"><i class="fa-solid fa-xmark text-xl"></i></button>
+            </div>
+            <div id="generic-modal-content" class="flex-1 overflow-auto p-4 scrollbar-thin"></div>
+        </div>
+    </div>
+
+    <div id="toast-container"></div>
+
+<script>
+    const state = {
+        allData: [], availableDistricts: new Set(), processedFileIds: new Set(), selectedDistrict: null,
+        districtData: [], filteredData: [], filesProcessedCount: 0, flags: [], filteredFlags: [], bankStats: {},
+        sort: { key: null, dir: null }, currentSearch: '', scrutinySearch: '', globalIndexCounter: 0, activeFileFilter: null,
+        insightsData: [], insightsLabels: {}, insightsFilter: null
+    };
+
+    let bankChartInstance = null;
+    const chartColors = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#6366f1', '#14b8a6'];
+    const recurrenceColors = ['text-black', 'text-blue-600', 'text-red-600', 'text-green-600', 'text-purple-600', 'text-orange-600'];
+
+    const dropZone = document.getElementById('drop-zone');
+    const fileInput = document.getElementById('file-input');
+    const folderInput = document.getElementById('folder-input');
+    const uploadScreen = document.getElementById('upload-screen');
+    const districtScreen = document.getElementById('district-screen');
+    const mainInterface = document.getElementById('main-interface');
+    const recordsModal = document.getElementById('records-modal');
+    const scrutinyModal = document.getElementById('scrutiny-modal');
+    const genericModal = document.getElementById('generic-modal');
+    const districtSearchInput = document.getElementById('district-search');
+    const districtList = document.getElementById('district-list');
+
+    function showToast(message) {
+        const container = document.getElementById('toast-container');
+        const toast = document.createElement('div');
+        toast.className = 'toast';
+        toast.textContent = message;
+        container.appendChild(toast);
+        toast.offsetHeight;
+        requestAnimationFrame(() => toast.classList.add('show'));
+        setTimeout(() => { toast.classList.remove('show'); setTimeout(() => toast.remove(), 300); }, 3000);
+    }
+
+    // --- ENHANCED DROP HANDLER ---
+    dropZone.addEventListener('click', (e) => {
+        if(e.target.tagName !== 'BUTTON' && e.target.tagName !== 'I') fileInput.click();
+    });
+    
+    dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('drag-active'); });
+    dropZone.addEventListener('dragleave', () => { dropZone.classList.remove('drag-active'); });
+    
+    dropZone.addEventListener('drop', async (e) => { 
+        e.preventDefault(); 
+        dropZone.classList.remove('drag-active');
+        
+        // IMMEDIATE LOADER
+        document.getElementById('loading-indicator').classList.remove('hidden');
+        document.getElementById('loading-indicator').classList.add('flex');
+        
+        const items = e.dataTransfer.items;
+        if (!items) return;
+
+        // Small delay to allow UI render
+        setTimeout(async () => {
+            try {
+                const files = await scanFiles(items);
+                if(files.length > 0) handleFiles(files);
+                else {
+                     document.getElementById('loading-indicator').classList.add('hidden');
+                     document.getElementById('loading-indicator').classList.remove('flex');
+                     showToast("No valid Excel/CSV files found.");
+                }
+            } catch (err) {
+                console.error(err);
+                document.getElementById('loading-indicator').classList.add('hidden');
+            }
+        }, 50);
+    });
+
+    // INPUT CHANGE HANDLERS
+    const handleInputChange = (e) => {
+        if(e.target.files.length) {
+            document.getElementById('loading-indicator').classList.remove('hidden');
+            document.getElementById('loading-indicator').classList.add('flex');
+            setTimeout(() => handleFiles(e.target.files), 50);
+        }
+    };
+
+    fileInput.addEventListener('change', handleInputChange);
+    folderInput.addEventListener('change', handleInputChange);
+
+    async function scanFiles(items) {
+        const files = [];
+        const queue = [];
+        for (let i = 0; i < items.length; i++) {
+            const item = items[i].webkitGetAsEntry ? items[i].webkitGetAsEntry() : (items[i].kind === 'file' ? items[i] : null);
+            if (item) queue.push(item);
+        }
+        while (queue.length > 0) {
+            const entry = queue.shift();
+            if (entry.isFile) {
+                const file = await new Promise(resolve => entry.file(resolve));
+                if (file.name.match(/\.(xls|xlsx|csv)$/i) && !file.name.startsWith('._')) {
+                    files.push(file);
+                }
+            } else if (entry.isDirectory) {
+                const reader = entry.createReader();
+                const entries = await new Promise(resolve => {
+                    const allEntries = [];
+                    const read = () => {
+                        reader.readEntries(batch => {
+                            if (batch.length === 0) resolve(allEntries);
+                            else { allEntries.push(...batch); read(); }
+                        });
+                    };
+                    read();
+                });
+                queue.push(...entries);
+            }
+        }
+        return files;
+    }
+
+    document.getElementById('search-input').addEventListener('input', (e) => handleSearch(e.target.value));
+    document.getElementById('modal-search-input').addEventListener('input', (e) => handleSearch(e.target.value));
+
+    function switchTab(tabId) {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById(`tab-${tabId}`).classList.add('active');
+        document.getElementById('view-dashboard').classList.add('hidden');
+        document.getElementById('view-insights').classList.add('hidden');
+        document.getElementById(`view-${tabId}`).classList.remove('hidden');
+        if(tabId === 'insights') generateInsights();
+    }
+
+    function handleSearch(term) { state.currentSearch = term.toLowerCase(); document.getElementById('search-input').value = state.currentSearch; document.getElementById('modal-search-input').value = state.currentSearch; applyFilters(); }
+    function handleScrutinySearch(term) { state.scrutinySearch = term.toLowerCase(); document.querySelectorAll('.scrutiny-search').forEach(i => i.value = state.scrutinySearch); const t = state.scrutinySearch; if (!t) state.filteredFlags = [...state.flags]; else state.filteredFlags = state.flags.filter(f => f.name.toLowerCase().includes(t) || f.ifsc.toLowerCase().includes(t) || f.acc.toLowerCase().includes(t) || f.issueType.toLowerCase().includes(t)); renderFlags(); }
+    function filterByFile(fileId) { state.activeFileFilter = (state.activeFileFilter === fileId) ? null : fileId; generateStats(); }
+    function applyFilters() { let result = state.districtData; if (state.activeFileFilter) result = result.filter(d => d.metaFileName === state.activeFileFilter); if (state.currentSearch) { const t = state.currentSearch; result = result.filter(item => String(item.name).toLowerCase().includes(t) || String(item.acc).includes(t) || String(item.bank).toLowerCase().includes(t)); } result.sort((a,b) => a.originalIndex - b.originalIndex); state.filteredData = result; renderTable(result); renderModalTable(result); }
+    function resetSearch() { handleSearch(''); }
+    function calculateDistrictStats(distName) { const data = distName === 'Total' ? state.allData : state.allData.filter(d => d.district === distName); const files = new Set(data.map(d => d.metaFileName)).size; const records = data.length; let gross = 0, ded = 0, net = 0; data.forEach(d => { gross += d.gross; ded += d.deduction; net += d.net; }); return { files, records, gross, ded, net }; }
+
+    function renderDistrictList(filter = '') {
+        const sorted = Array.from(state.availableDistricts).sort(); let html = '';
+        const generateStatBlock = (stats, isTotal) => `<div class="mt-2 grid grid-cols-5 gap-1 border-t ${isTotal?'border-indigo-200':'border-slate-100'} pt-1"><div class="flex flex-col"><span class="text-[9px] uppercase text-slate-400">Files</span><span class="font-bold text-slate-600 text-[11px]">${stats.files}</span></div><div class="flex flex-col"><span class="text-[9px] uppercase text-slate-400">Recs</span><span class="font-bold text-slate-600 text-[11px]">${stats.records}</span></div><div class="flex flex-col"><span class="text-[9px] uppercase text-slate-400">Gross</span><span class="font-bold text-slate-600 text-[11px]">${formatINR(stats.gross)}</span></div><div class="flex flex-col"><span class="text-[9px] uppercase text-slate-400">Ded</span><span class="font-bold text-red-400 text-[11px]">${formatINR(stats.ded)}</span></div><div class="flex flex-col"><span class="text-[9px] uppercase text-slate-400">Net</span><span class="font-bold text-green-600 text-[11px]">${formatINR(stats.net)}</span></div></div>`;
+        if (filter === '' || 'total'.includes(filter.toLowerCase()) || 'consolidated'.includes(filter.toLowerCase())) { const stats = calculateDistrictStats('Total'); html += `<div onclick="selectDistrict('Total')" class="cursor-pointer p-3 rounded-lg bg-indigo-50 border border-indigo-100 hover:bg-indigo-100 transition group mb-2 shadow-sm"><div class="flex justify-between items-center"><span class="font-bold text-indigo-700">TOTAL (Consolidated)</span><i class="fa-solid fa-layer-group text-indigo-400 group-hover:text-indigo-600"></i></div>${generateStatBlock(stats, true)}</div>`; }
+        sorted.forEach(dist => { if(dist === 'Total') return; if (dist.toLowerCase().includes(filter.toLowerCase())) { const stats = calculateDistrictStats(dist); html += `<div onclick="selectDistrict('${dist.replace(/'/g, "\\'")}')" class="cursor-pointer p-3 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 transition group shadow-sm"><div class="flex justify-between items-center"><span class="font-medium text-slate-700 group-hover:text-indigo-600 transition">${dist.replace(new RegExp(`(${filter})`,'gi'), '<span class="highlight-orange">$1</span>')}</span><i class="fa-solid fa-chevron-right text-slate-300 group-hover:text-indigo-400 text-xs"></i></div>${generateStatBlock(stats, false)}</div>`; } });
+        districtList.innerHTML = html || '<div class="p-4 text-center text-slate-400 text-sm">No matches found</div>';
+    }
+
+    districtSearchInput.addEventListener('input', (e) => { document.getElementById('dist-search-reset').classList.toggle('hidden', e.target.value.length===0); renderDistrictList(e.target.value); });
+    function resetDistrictSearch() { districtSearchInput.value = ''; renderDistrictList(''); document.getElementById('dist-search-reset').classList.add('hidden'); }
+
+    function selectDistrict(dist) {
+        state.selectedDistrict = dist; state.activeFileFilter = null; state.insightsData = []; state.insightsFilter = null;
+        districtScreen.classList.add('hidden'); mainInterface.classList.remove('hidden'); mainInterface.classList.add('flex');
+        document.getElementById('current-district-display').classList.remove('hidden'); document.getElementById('current-district-display').classList.add('flex');
+        document.getElementById('change-district-btn').classList.remove('hidden'); document.getElementById('change-district-btn').classList.add('flex');
+        document.getElementById('header-district-name').innerText = dist;
+        if (dist === 'Total') state.districtData = [...state.allData].sort((a,b) => a.originalIndex - b.originalIndex);
+        else state.districtData = state.allData.filter(d => d.district === dist).sort((a,b) => a.originalIndex - b.originalIndex);
+        switchTab('dashboard'); generateStats();
+    }
+
+    function generateStats() {
+        const fileStats = {}; let totalAmt = 0;
+        state.districtData.forEach(d => { totalAmt += d.net; if(!fileStats[d.metaFileName]) fileStats[d.metaFileName] = { count: 0, amt: 0, date: d.metaDate, displayId: formatFileId(d.metaFileName) }; fileStats[d.metaFileName].count++; fileStats[d.metaFileName].amt += d.net; });
+        let html = `<div onclick="filterByFile(null)" class="cursor-pointer bg-white rounded-lg border p-2 min-w-[120px] flex-shrink-0 transition-all ${state.activeFileFilter === null ? 'slicer-active ring-2 ring-indigo-500' : 'hover:bg-slate-50 border-slate-200'}"><div class="text-[10px] text-slate-500 uppercase font-bold">Total</div><div class="text-sm font-bold text-slate-800">${state.districtData.length} Records</div><div class="text-xs text-indigo-600 font-mono">${formatINR(totalAmt)}</div></div>`;
+        Object.entries(fileStats).forEach(([fname, stat]) => { html += `<div onclick="filterByFile('${fname.replace(/'/g, "\\'")}')" class="cursor-pointer bg-white rounded-lg border p-2 min-w-[140px] flex-shrink-0 transition-all ${state.activeFileFilter === fname ? 'slicer-active ring-2 ring-indigo-500' : 'hover:bg-slate-50 border-slate-200'}"><div class="flex justify-between items-center mb-1"><span class="text-[10px] font-bold bg-slate-100 px-1.5 rounded text-slate-600">${stat.displayId}</span><span class="text-[9px] text-slate-400">${stat.date}</span></div><div class="text-xs font-bold text-slate-800">${stat.count} Benf.</div><div class="text-xs text-indigo-600 font-mono">${formatINR(stat.amt)}</div></div>`; });
+        document.getElementById('stats-container').innerHTML = html; document.getElementById('modal-stats-container').innerHTML = html; applyFilters(); updateChartsAndFlags();
+    }
+
+    function getBankName(ifsc) { if(!ifsc || ifsc.length < 4) return 'Other'; const code = ifsc.substring(0,4).toUpperCase(); const map = { 'SBIN':'SBI', 'MAHB':'BoM', 'UTIB':'Axis', 'ICIC':'ICICI', 'HDFC':'HDFC', 'BKID':'BoI', 'CBIN':'CBI', 'PUNB':'PNB', 'BARB':'BoB', 'UBIN':'UBI', 'IOBA':'IOB', 'CNRB':'Canara', 'IDIB':'Indian' }; return map[code] || code; }
+
+    function levenshtein(a, b) {
+        if(a.length === 0) return b.length; if(b.length === 0) return a.length;
+        const matrix = [];
+        for(let i = 0; i <= b.length; i++){ matrix[i] = [i]; }
+        for(let j = 0; j <= a.length; j++){ matrix[0][j] = j; }
+        for(let i = 1; i <= b.length; i++){
+            for(let j = 1; j <= a.length; j++){
+                if(b.charAt(i-1) == a.charAt(j-1)){ matrix[i][j] = matrix[i-1][j-1]; }
+                else { matrix[i][j] = Math.min(matrix[i-1][j-1] + 1, Math.min(matrix[i][j-1] + 1, matrix[i-1][j] + 1)); }
+            }
+        }
+        return matrix[b.length][a.length];
+    }
+
+    function updateChartsAndFlags() {
+        const data = state.filteredData;
+        state.flags = [];
+        const groups = {};
+        data.forEach(d => { d.bank = getBankName(d.ifsc); if(d.acc && d.ifsc) { const k = `${d.acc}_${d.ifsc}`; if(!groups[k]) groups[k]=[]; groups[k].push(d); } });
+        Object.values(groups).forEach(group => {
+            if(group.length > 1) {
+                group.forEach(i => {
+                    let issue = '', color = '';
+                    let hasDiffName = false, hasSpellingIssue = false, hasDiffAmt = false;
+                    group.forEach(other => {
+                        if (i === other) return; 
+                        const iName = i.name.toLowerCase().replace(/\s+/g, '');
+                        const oName = other.name.toLowerCase().replace(/\s+/g, '');
+                        if (iName !== oName) {
+                            const dist = levenshtein(iName, oName);
+                            const maxLen = Math.max(iName.length, oName.length);
+                            const similarity = 1 - (dist / maxLen);
+                            if (similarity > 0.8) hasSpellingIssue = true; else hasDiffName = true;
+                        } else { if (i.net !== other.net) hasDiffAmt = true; }
+                    });
+                    
+                    let shouldPush = true;
+                    if (hasDiffName) { issue = 'Same A/c-Diff Names'; color = 'text-red-600 font-bold'; }
+                    else if (hasSpellingIssue) { issue = 'Spelling Inconsistency'; color = 'text-black font-bold'; }
+                    else if (hasDiffAmt) { shouldPush = false; } 
+                    else { issue = 'Same Name-Same Pymts'; color = 'text-blue-600'; }
+                    
+                    if(shouldPush) state.flags.push({...i, issueType: issue, colorClass: color});
+                });
+            }
+        });
+        const weight = { 'text-red-600 font-bold': 1, 'text-black font-bold': 2, 'text-orange-500 font-medium': 3, 'text-blue-600': 4 };
+        state.flags.sort((a,b) => (weight[a.colorClass] || 5) - (weight[b.colorClass] || 5));
+        state.bankStats = {};
+        data.forEach(d => { if(!state.bankStats[d.bank]) state.bankStats[d.bank] = { count: 0, amount: 0 }; state.bankStats[d.bank].count++; state.bankStats[d.bank].amount += d.net; });
+        document.getElementById('flag-badge').innerText = state.flags.length;
+        renderBankStats(); handleScrutinySearch(state.scrutinySearch || '');
+    }
+
+    // --- INSIGHTS LOGIC ---
+    function generateInsights() {
+        const targetDist = state.selectedDistrict;
+        if(targetDist === 'Total' || !targetDist) {
+             document.getElementById('view-insights').innerHTML = '<div class="p-8 text-center text-slate-500">Please select a specific district to view detailed insights.</div>';
+             return;
+        }
+
+        const allFiles = Array.from(state.processedFileIds);
+        let insights = [];
+        let filesWithData = new Set();
+        let totalStats = { files: allFiles.length, foundFiles: 0, records: 0, gross: 0, ded: 0, net: 0 };
+        let fileWiseStats = [];
+
+        allFiles.forEach(fileId => {
+            const fileRows = state.allData.filter(d => d.metaFileName === fileId).sort((a,b) => a.originalIndex - b.originalIndex);
+            const districtRows = fileRows.filter(r => r.district === targetDist);
+            
+            if (districtRows.length > 0) {
+                filesWithData.add(fileId);
+                
+                let currentBlock = [];
+                let blockIndex = 0;
+                let currentFileBlocks = [];
+                
+                fileRows.forEach((row) => {
+                    if (row.district === targetDist) {
+                        if (currentBlock.length === 0) blockIndex++;
+                        currentBlock.push(row);
+                    } else {
+                        if (currentBlock.length > 0) {
+                            const blk = createBlockData(fileId, districtRows[0].metaDate, blockIndex, currentBlock);
+                            insights.push(blk);
+                            currentFileBlocks.push(blk);
+                            currentBlock = [];
+                        }
+                    }
+                });
+                if (currentBlock.length > 0) {
+                    const blk = createBlockData(fileId, districtRows[0].metaDate, blockIndex, currentBlock);
+                    insights.push(blk);
+                    currentFileBlocks.push(blk);
+                }
+
+                const fStats = { 
+                    file: fileId, 
+                    date: districtRows[0].metaDate, 
+                    recs: districtRows.length, 
+                    gross: districtRows.reduce((s,r)=>s+r.gross,0), 
+                    ded: districtRows.reduce((s,r)=>s+r.deduction,0), 
+                    net: districtRows.reduce((s,r)=>s+r.net,0),
+                    recurrences: currentFileBlocks.length 
+                };
+                fileWiseStats.push(fStats);
+                
+                totalStats.records += fStats.recs;
+                totalStats.gross += fStats.gross;
+                totalStats.ded += fStats.ded;
+                totalStats.net += fStats.net;
+            }
+        });
+
+        totalStats.foundFiles = filesWithData.size;
+        state.insightsData = insights;
+
+        document.getElementById('ins-total-uploaded').innerText = totalStats.files;
+        document.getElementById('ins-files-found').innerText = totalStats.foundFiles;
+        document.getElementById('ins-total-recs').innerText = totalStats.records;
+        document.getElementById('ins-total-gross').innerText = formatINR(totalStats.gross);
+        document.getElementById('ins-total-ded').innerText = formatINR(totalStats.ded);
+        document.getElementById('ins-total-net').innerText = formatINR(totalStats.net);
+
+        const fwHtml = fileWiseStats.map(f => `<tr class="border-b last:border-0 clickable-row ${state.insightsFilter?.type==='file' && state.insightsFilter.value===f.file ? 'active-filter' : ''}" onclick="filterInsightsDetail('file', '${f.file}')"><td class="p-2 font-mono">${formatFileId(f.file)}</td><td class="p-2 whitespace-nowrap">${f.date}</td><td class="p-2 text-right font-bold text-indigo-600">${f.recurrences}</td><td class="p-2 text-right font-bold">${f.recs}</td><td class="p-2 text-right">${formatINR(f.gross)}</td><td class="p-2 text-right text-red-400">${formatINR(f.ded)}</td><td class="p-2 text-right text-green-600 font-bold">${formatINR(f.net)}</td></tr>`).join('');
+        document.getElementById('ins-filewise-body').innerHTML = fwHtml || '<tr><td colspan="7" class="p-4 text-center">No Data</td></tr>';
+
+        renderDeepAnalysisTables(fileWiseStats, insights);
+        renderInsightsTable();
+    }
+
+    function createBlockData(fileId, date, idx, rows) {
+        return {
+            fileId, date, blockIndex: idx, rows: [...rows],
+            firstBen: rows[0], lastBen: rows[rows.length-1],
+            stats: {
+                count: rows.length,
+                gross: rows.reduce((s,r)=>s+r.gross,0),
+                ded: rows.reduce((s,r)=>s+r.deduction,0),
+                net: rows.reduce((s,r)=>s+r.net,0)
+            }
+        };
+    }
+
+    function renderDeepAnalysisTables(files, blocks) {
+        const container = document.getElementById('ins-deep-analysis-container');
+        container.innerHTML = '';
+
+        files.forEach(f => {
+            const fBlocks = blocks.filter(b => b.fileId === f.file);
+            const wrapper = document.createElement('div');
+            wrapper.className = "mb-4 border border-slate-200 rounded-lg overflow-hidden";
+            
+            let html = `<div class="bg-indigo-50 px-3 py-2 border-b border-indigo-100 font-bold text-indigo-800 text-xs">File No. ${formatFileId(f.file)} Dated ${f.date}</div>`;
+            html += `<div class="overflow-x-auto"><table class="w-full text-[10px] text-left whitespace-nowrap">
+                <thead class="bg-slate-50 text-slate-500 uppercase"><tr>
+                    <th class="p-2">Group</th><th class="p-2">List Sr (From-To)</th><th class="p-2">First Ben</th><th class="p-2">Last Ben</th>
+                    <th class="p-2 text-right">Recs</th><th class="p-2 text-right">Gross</th><th class="p-2 text-right">Ded</th><th class="p-2 text-right">Net</th>
+                    <th class="p-2">First Ben Details (G/D/N)</th><th class="p-2">Remarks</th>
+                </tr></thead><tbody class="divide-y divide-slate-100">`;
+            
+            fBlocks.forEach(b => {
+                const srRange = `${b.rows[0].listSrNo} - ${b.rows[b.rows.length-1].listSrNo}`;
+                const fb = b.firstBen;
+                const isActive = state.insightsFilter?.type === 'group' && state.insightsFilter.file === f.file && state.insightsFilter.index === b.blockIndex;
+                const groupKey = `${f.file}_${b.blockIndex}`;
+                const savedRemark = state.insightsLabels[groupKey] || '';
+                
+                html += `<tr class="clickable-row ${isActive ? 'active-filter' : 'hover:bg-slate-50'}" onclick="filterInsightsDetail('group', '${f.file}', ${b.blockIndex})">
+                    <td class="p-2 font-bold">${b.blockIndex}</td>
+                    <td class="p-2 font-mono">${srRange}</td>
+                    <td class="p-2 truncate max-w-[100px]" title="${b.firstBen.name}">${b.firstBen.name}</td>
+                    <td class="p-2 truncate max-w-[100px]" title="${b.lastBen.name}">${b.lastBen.name}</td>
+                    <td class="p-2 text-right font-bold">${b.stats.count}</td>
+                    <td class="p-2 text-right">${formatINR(b.stats.gross)}</td>
+                    <td class="p-2 text-right text-red-400">${formatINR(b.stats.ded)}</td>
+                    <td class="p-2 text-right text-green-600 font-bold">${formatINR(b.stats.net)}</td>
+                    <td class="p-2 text-xs text-slate-500">${fb.gross} / ${fb.deduction} / ${fb.net}</td>
+                    <td class="p-2" onclick="event.stopPropagation()"><input type="text" value="${savedRemark}" class="group-input-${groupKey.replace(/[^a-zA-Z0-9]/g, '')} border-b border-transparent focus:border-indigo-500 outline-none w-20 bg-transparent text-[10px]" placeholder="Add..." oninput="syncRemarksToGroup('${f.file}', ${b.blockIndex}, this.value)"></td>
+                </tr>`;
+            });
+            html += `</tbody></table></div>`;
+            wrapper.innerHTML = html;
+            container.appendChild(wrapper);
+        });
+    }
+
+    function syncRemarksToGroup(fileId, blockIndex, val) {
+        const key = `${fileId}_${blockIndex}`;
+        state.insightsLabels[key] = val;
+        document.querySelectorAll(`.group-input-${key.replace(/[^a-zA-Z0-9]/g, '')}`).forEach(inp => inp.value = val);
+    }
+
+    function filterInsightsDetail(type, param1, param2) {
+        if (type === 'file') {
+            state.insightsFilter = (state.insightsFilter?.type === 'file' && state.insightsFilter.value === param1) 
+                ? null : { type: 'file', value: param1 };
+        } else if (type === 'group') {
+            state.insightsFilter = (state.insightsFilter?.type === 'group' && state.insightsFilter.file === param1 && state.insightsFilter.index === param2)
+                ? null : { type: 'group', file: param1, index: param2 };
+        }
+        document.getElementById('ins-filter-clear-btn').classList.toggle('hidden', state.insightsFilter === null);
+        generateInsights(); 
+    }
+
+    function clearInsightsFilter() {
+        state.insightsFilter = null;
+        document.getElementById('ins-filter-clear-btn').classList.add('hidden');
+        generateInsights();
+    }
+
+    function renderInsightsTable() {
+        let html = '';
+        let lastFileId = null;
+        let fileSerial = 0;
+        let displayData = state.insightsData;
+        
+        if (state.insightsFilter) {
+            if (state.insightsFilter.type === 'file') {
+                displayData = displayData.filter(b => b.fileId === state.insightsFilter.value);
+            } else if (state.insightsFilter.type === 'group') {
+                displayData = displayData.filter(b => b.fileId === state.insightsFilter.file && b.blockIndex === state.insightsFilter.index);
+            }
+        }
+
+        displayData.forEach((block) => {
+            if (block.fileId !== lastFileId) {
+                if (lastFileId !== null) {
+                    html += `<tr><td colspan="13" class="h-4 bg-slate-50 border-t border-slate-200"></td></tr>`; 
+                }
+                html += `<tr class="bg-indigo-50 border-y border-indigo-100"><td colspan="13" class="py-2 text-center text-xs font-bold text-indigo-800 uppercase tracking-widest">File ${formatFileId(block.fileId)} - ${block.date}</td></tr>`;
+                fileSerial = 0;
+            }
+            lastFileId = block.fileId;
+
+            const colorClass = recurrenceColors[(block.blockIndex - 1) % recurrenceColors.length];
+            const groupKey = `${block.fileId}_${block.blockIndex}`;
+            const groupLabel = state.insightsLabels[groupKey] || `Group ${block.blockIndex}`;
+            
+            html += `<tr class="bg-slate-50 border-b border-t border-slate-200"><td colspan="13" class="h-1"></td></tr>`;
+            
+            block.rows.forEach((row, idx) => {
+                fileSerial++;
+                const uniqueKey = groupKey.replace(/[^a-zA-Z0-9]/g, '');
+                html += `
+                <tr class="bg-white border-b hover:bg-slate-50 ${colorClass}">
+                    <td class="px-4 py-2 font-mono text-[10px] text-slate-500">${fileSerial}</td>
+                    <td class="px-4 py-2 font-mono text-[10px] text-slate-400">${block.blockIndex}</td>
+                    <td class="px-4 py-2 text-[10px] text-slate-500">${row.listSrNo}</td>
+                    <td class="px-4 py-2 font-medium">${row.name}</td>
+                    <td class="px-4 py-2">${row.bank}</td>
+                    <td class="px-4 py-2 font-mono">${row.ifsc}</td>
+                    <td class="px-4 py-2 font-mono">${row.acc}</td>
+                    <td class="px-4 py-2 text-right">${row.gross}</td>
+                    <td class="px-4 py-2 text-right text-red-400">${row.deduction}</td>
+                    <td class="px-4 py-2 text-right font-bold">${row.net}</td>
+                    <td class="px-4 py-2 text-[10px] text-slate-500 truncate max-w-[100px]">${formatFileId(row.metaFileName)}</td>
+                    <td class="px-4 py-2 text-[10px] text-slate-500 whitespace-nowrap">${row.metaDate}</td>
+                    <td class="px-4 py-2"><input type="text" value="${groupLabel}" class="group-input-${uniqueKey} border-b border-transparent hover:border-slate-300 focus:border-indigo-500 focus:outline-none bg-transparent w-full text-xs" onclick="this.select()" onchange="updateGroupLabel('${groupKey}', this.value)"></td>
+                </tr>`;
+            });
+        });
+        document.getElementById('insights-body').innerHTML = html || '<tr><td colspan="13" class="p-4 text-center">No recurrence data found.</td></tr>';
+    }
+
+    function openGenericModal(sourceId, title) {
+        const source = document.getElementById(sourceId);
+        const modal = document.getElementById('generic-modal');
+        const content = document.getElementById('generic-modal-content');
+        
+        document.getElementById('generic-modal-title').innerText = title;
+        content.innerHTML = '';
+        
+        const clone = source.cloneNode(true);
+        const headerBtn = clone.querySelector('.dotted-btn');
+        if(headerBtn) headerBtn.remove();
+        
+        const tableContainer = clone.querySelector('.overflow-auto');
+        if(tableContainer) {
+            tableContainer.classList.remove('max-h-[300px]', 'min-h-[300px]');
+            tableContainer.classList.add('h-full');
+        }
+        
+        content.appendChild(clone);
+        modal.classList.remove('hidden');
+        document.body.classList.add('modal-open');
+    }
+
+    function closeGenericModal() {
+        document.getElementById('generic-modal').classList.add('hidden');
+        document.body.classList.remove('modal-open');
+    }
+
+    // --- INSIGHTS EXPORTS ---
+    function copyInsights() { 
+        let text = ""; 
+        let fileSerial = 0; let lastFileId = null;
+        state.insightsData.forEach(b => {
+            if(b.fileId !== lastFileId) { fileSerial = 0; lastFileId = b.fileId; }
+            b.rows.forEach(r => { 
+                fileSerial++;
+                const g = state.insightsLabels[`${b.fileId}_${b.blockIndex}`] || `Group ${b.blockIndex}`; 
+                text += `${fileSerial}\t${b.blockIndex}\t${r.listSrNo}\t${r.name}\t${r.bank}\t${r.ifsc}\t'${r.acc}\t${r.gross}\t${r.deduction}\t${r.net}\t${r.metaFileName}\t${r.metaDate}\t${g}\n`; 
+            });
+        }); 
+        execCopy(text); 
+    }
+    
+    function exportInsightsExcel() {
+        const rows = [['Sr','Rec #','List Sr','Name','Bank','IFSC','Acc','Gross','Ded','Net','File', 'Date', 'Group']];
+        let lastFileId = null; let fileSerial = 0;
+        
+        state.insightsData.forEach(b => {
+            if(lastFileId && b.fileId !== lastFileId) { rows.push([]); fileSerial = 0; }
+            lastFileId = b.fileId;
+            b.rows.forEach(r => {
+                fileSerial++;
+                const g = state.insightsLabels[`${b.fileId}_${b.blockIndex}`] || `Group ${b.blockIndex}`;
+                rows.push([fileSerial, b.blockIndex, r.listSrNo, r.name, r.bank, r.ifsc, `'${r.acc}`, r.gross, r.deduction, r.net, r.metaFileName, r.metaDate, g]);
+            });
+        });
+        
+        const ws = XLSX.utils.aoa_to_sheet(rows);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "Insights");
+        XLSX.writeFile(wb, `Insights_${getDownloadName('xlsx')}`);
+    }
+
+    function exportInsightsHTML() {
+        let rows = ''; let totalGross = 0; let totalNet = 0; let count = 0; let lastFileId = null; let fileSerial = 0;
+        
+        state.insightsData.forEach(b => {
+            if(lastFileId && b.fileId !== lastFileId) { 
+                rows += `<tr><td colspan="13" class="h-4 bg-slate-100"></td></tr>`; 
+                fileSerial = 0;
+            }
+            lastFileId = b.fileId;
+            
+            const g = state.insightsLabels[`${b.fileId}_${b.blockIndex}`] || `Group ${b.blockIndex}`;
+            b.rows.forEach(r => {
+                count++; fileSerial++; totalGross += r.gross; totalNet += r.net;
+                rows += `<tr class="border-b"><td class="p-2">${fileSerial}</td><td class="p-2">${b.blockIndex}</td><td class="p-2">${r.listSrNo}</td><td class="p-2">${r.name}</td><td class="p-2">${r.bank}</td><td class="p-2">${r.ifsc}</td><td class="p-2">${r.acc}</td><td class="p-2 text-right">${r.gross}</td><td class="p-2 text-right">${r.deduction}</td><td class="p-2 text-right">${r.net}</td><td class="p-2">${r.metaFileName}</td><td class="p-2">${r.metaDate}</td><td class="p-2">${g}</td></tr>`;
+            });
+        });
+        const content = generateEnhancedHtml("Insights", rows, count, totalGross, totalNet, false, true);
+        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([content], {type: 'text/html'})); a.download = `Insights_${getDownloadName('html')}`; a.click();
+    }
+
+    function execCopy(text) { const t = document.createElement("textarea"); t.value = text; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); showToast("Copied to clipboard!"); } catch (err) { showToast("Failed to copy"); } document.body.removeChild(t); }
+
+    function generateEnhancedHtml(titleSuffix, rows, count, gross, net, isScrutiny=false, isInsights=false) {
+        let headers = `<th>Sr</th><th>List Sr</th><th>Name</th><th>District</th><th>Bank</th><th>IFSC</th><th>Acc</th><th class="text-right">Gross</th><th class="text-right">Ded</th><th class="text-right">Net</th><th>File</th><th>Date</th>`;
+        if (isScrutiny) headers = `<th>Sr</th><th>List Sr</th><th>Name</th><th>IFSC</th><th>Acc</th><th class="text-right">Gross</th><th class="text-right">Ded</th><th class="text-right">Net</th><th>Issue</th><th>File</th><th>District</th><th>Date</th>`;
+        if (isInsights) headers = `<th>Sr</th><th>Rec #</th><th>List Sr</th><th>Name</th><th>Bank</th><th>IFSC</th><th>Acc</th><th class="text-right">Gross</th><th class="text-right">Ded</th><th class="text-right">Net</th><th>File</th><th>Date</th><th>Group</th>`;
+
+        return `<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>${state.selectedDistrict} - ${titleSuffix}</title><script src="https://cdn.tailwindcss.com"><\/script><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet"><style>@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap'); body { font-family: 'Inter', sans-serif; }</style></head><body class="bg-slate-50 p-6"><div class="max-w-7xl mx-auto bg-white rounded-xl shadow-lg overflow-hidden border border-slate-200"><div class="bg-slate-800 text-white p-4 flex justify-between items-center"><h1 class="text-xl font-bold"><i class="fa-solid fa-file-invoice mr-2"></i> ${state.selectedDistrict} - ${titleSuffix}</h1><span class="text-xs bg-slate-700 px-2 py-1 rounded">Generated: ${new Date().toLocaleDateString()}</span></div><div class="grid grid-cols-4 gap-4 p-4 bg-slate-50 border-b border-slate-200"><div class="bg-white p-3 rounded-lg border border-slate-200 shadow-sm text-center"><div class="text-xs text-slate-500 uppercase">Records</div><div class="text-lg font-bold text-slate-800">${count}</div></div><div class="bg-white p-3 rounded-lg border border-slate-200 shadow-sm text-center"><div class="text-xs text-slate-500 uppercase">Total Gross</div><div class="text-lg font-bold text-indigo-600">${formatINR(gross)}</div></div><div class="bg-white p-3 rounded-lg border border-slate-200 shadow-sm text-center"><div class="text-xs text-slate-500 uppercase">Total Net</div><div class="text-lg font-bold text-green-600">${formatINR(net)}</div></div><div class="bg-white p-3 rounded-lg border border-slate-200 shadow-sm text-center flex items-center justify-center"><span class="text-xs text-slate-400">SPARSH Export</span></div></div><div class="p-4 flex gap-4 bg-white sticky top-0 z-10 border-b border-slate-100 shadow-sm"><div class="relative w-full max-w-md"><input type="text" id="searchInput" onkeyup="filterTable()" placeholder="Type to filter rows..." class="w-full pl-10 pr-4 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"><i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i></div><div class="text-sm text-slate-500 flex items-center"><span id="matchCount">${count}</span>&nbsp;matches found</div></div><div class="overflow-x-auto"><table class="w-full text-sm text-left text-slate-600" id="dataTable"><thead class="text-xs text-slate-700 uppercase bg-slate-100 border-b border-slate-200"><tr>${headers}</tr></thead><tbody class="divide-y divide-slate-100">${rows}</tbody></table></div></div><script>function filterTable(){const input=document.getElementById("searchInput");const filter=input.value.toUpperCase();const table=document.getElementById("dataTable");const tr=table.getElementsByTagName("tr");let visibleCount=0;for(let i=1;i<tr.length;i++){let rowVisible=false;const tds=tr[i].getElementsByTagName("td");for(let j=0;j<tds.length;j++){if(tds[j]){const txtValue=tds[j].textContent||tds[j].innerText;if(txtValue.toUpperCase().indexOf(filter)>-1){rowVisible=true;break;}}}if(rowVisible){tr[i].style.display="";visibleCount++;}else{tr[i].style.display="none";}}document.getElementById("matchCount").innerText=visibleCount;}<\/script></body></html>`;
+    }
+
+    // --- FILE HANDLING START ---
+    async function handleFiles(fileList) {
+        state.allData = []; state.availableDistricts = new Set(); state.processedFileIds = new Set(); 
+        state.filesProcessedCount = 0; state.globalIndexCounter = 0;
+        
+        document.getElementById('error-msg').classList.add('hidden');
+        dropZone.classList.add('opacity-50', 'pointer-events-none');
+        document.getElementById('loading-indicator').classList.remove('hidden');
+        document.getElementById('loading-indicator').classList.add('flex');
+
+        const files = Array.from(fileList);
+        const promises = files.map(file => readFile(file));
+
+        try {
+            const results = await Promise.all(promises);
+            results.forEach(fileData => {
+                if (fileData && fileData.length > 0) {
+                    const fileId = fileData[0].metaFileName;
+                    if(state.processedFileIds.has(fileId)) return;
+                    state.processedFileIds.add(fileId);
+                    fileData.forEach(row => row.originalIndex = state.globalIndexCounter++);
+                    state.allData = [...state.allData, ...fileData];
+                    state.filesProcessedCount++;
+                }
+            });
+
+            if (state.allData.length === 0) throw new Error("No valid unique data found.");
+
+            state.allData.forEach(d => { if (d.district) state.availableDistricts.add(d.district); });
+            if (state.availableDistricts.size === 0) { state.availableDistricts.add("All Data"); state.allData.forEach(d => d.district = "All Data"); }
+
+            showDistrictSelection();
+        } catch (err) {
+            document.getElementById('error-text').innerText = err.message;
+            document.getElementById('error-msg').classList.remove('hidden');
+            dropZone.classList.remove('opacity-50', 'pointer-events-none');
+        } finally {
+            document.getElementById('loading-indicator').classList.add('hidden');
+            document.getElementById('loading-indicator').classList.remove('flex');
+        }
+    }
+
+    function readFile(file) {
+        return new Promise((resolve) => {
+            const isExcel = file.name.endsWith('.xlsx') || file.name.endsWith('.xls');
+            if (isExcel) {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    try {
+                        const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+                        const ws = wb.Sheets[wb.SheetNames[0]];
+                        resolve(processRawRows(XLSX.utils.sheet_to_json(ws, { header: 1 }), file.name));
+                    } catch (e) { resolve(null); }
+                };
+                reader.readAsArrayBuffer(file);
+            } else if (file.name.endsWith('.csv')) {
+                Papa.parse(file, { complete: (res) => resolve(processRawRows(res.data, file.name)), error: () => resolve(null) });
+            } else { resolve(null); }
+        });
+    }
+
+    function processRawRows(rows, fileName) {
+        let extractedFileName = fileName;
+        let extractedDate = "-";
+        const row9 = (rows.length > 8) ? rows[8] : null;
+        const row3 = (rows.length > 2) ? rows[2] : null;
+
+        if (row9 && row9[0]) extractedFileName = row9[0].toString().trim();
+        else if (row3 && row3[5]) extractedFileName = row3[5].toString().trim();
+        if (row9 && row9[32]) extractedDate = parseDate(row9[32]);
+        
+        let headerIdx = -1, colMap = {};
+        for(let i=0; i<Math.min(rows.length, 100); i++) {
+            const r = rows[i].map(c => c ? c.toString().toLowerCase() : '');
+            if (r.some(c => c.includes('ifsc')) && (r.some(c => c.includes('name')) || r.some(c => c.includes('account')))) { headerIdx = i; break; }
+        }
+        if (headerIdx === -1) return [];
+
+        const h = rows[headerIdx].map(c => c ? c.toString().toLowerCase() : '');
+        h.forEach((c, i) => {
+            if(c.includes('name')) colMap.name = i;
+            if(c.includes('account') || c.includes('ac no')) colMap.acc = i;
+            if(c.includes('ifsc')) colMap.ifsc = i;
+            if(c.includes('district')) colMap.dist = i;
+            if(c.includes('net')) colMap.net = i;
+            if(c.includes('gross')) colMap.gross = i;
+            if(c.includes('sr') || c === 'no') colMap.listSr = i;
+        });
+
+        if(colMap.name===undefined) colMap.name=4; if(colMap.acc===undefined) colMap.acc=8;
+        if(colMap.ifsc===undefined) colMap.ifsc=12; if(colMap.dist===undefined) colMap.dist=22;
+        if(colMap.net===undefined) colMap.net=29; if(colMap.gross===undefined) colMap.gross=26;
+        
+        const data = [];
+        for(let i=headerIdx+1; i<rows.length; i++) {
+            const r = rows[i];
+            if(!r || r.length < 5) continue;
+            const name = r[colMap.name] ? r[colMap.name].toString().trim() : '';
+            if(!name) continue;
+            const net = parseFloat((r[colMap.net] || '0').toString().replace(/,/g, '')) || 0;
+            const gross = parseFloat((r[colMap.gross] || '0').toString().replace(/,/g, '')) || 0;
+            let dist = r[colMap.dist] ? r[colMap.dist].toString() : 'Unknown';
+            if(dist.includes('-')) dist = dist.split('-')[1].trim();
+
+            data.push({
+                listSrNo: r[colMap.listSr] || (i-headerIdx),
+                name, acc: r[colMap.acc]?.toString().trim() || '',
+                ifsc: r[colMap.ifsc]?.toString().trim() || '',
+                bank: 'Other',
+                district: dist.trim(),
+                net, gross, deduction: gross-net,
+                metaFileName: extractedFileName, metaDate: extractedDate
+            });
+        }
+        return data;
+    }
+
+    function parseDate(d) {
+        if (!d) return "-";
+        if (typeof d === 'number') { 
+            const date = new Date(Math.round((d - 25569)*864e5)); 
+            const day = String(date.getDate()).padStart(2,'0');
+            const month = String(date.getMonth()+1).padStart(2,'0');
+            const year = date.getFullYear();
+            return `${day}-${month}-${year}`;
+        }
+        if (typeof d === 'string') return d.split(' ')[0].trim();
+        return d;
+    }
+
+    function showDistrictSelection() {
+        uploadScreen.classList.add('hidden');
+        districtScreen.classList.remove('hidden');
+        
+        document.getElementById('district-count-display').innerText = state.availableDistricts.size;
+        document.getElementById('file-count-badge').innerText = state.filesProcessedCount;
+        renderDistrictList();
+    }
+
+    function changeDistrict() { showDistrictSelection(); mainInterface.classList.add('hidden'); mainInterface.classList.remove('flex'); document.getElementById('current-district-display').classList.add('hidden'); document.getElementById('change-district-btn').classList.add('hidden'); }
+
+    function formatFileId(fname) {
+        const str = String(fname).trim();
+        const suffix = str.length > 4 ? str.slice(-4) : str;
+        return `xx${suffix}`;
+    }
+
+    function formatINR(num) { return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(num); }
+    
+    function renderBankStats() {
+        const sorted = Object.entries(state.bankStats).sort((a,b) => b[1].amount - a[1].amount);
+        document.getElementById('bank-summary-body').innerHTML = sorted.map(([b, d]) => `
+            <tr class="border-b last:border-0 hover:bg-slate-50"><td class="px-2 py-1 font-medium text-slate-700 truncate">${b}</td><td class="px-2 py-1 text-right text-slate-500">${d.count}</td><td class="px-2 py-1 text-right font-bold text-slate-700">${(d.amount/100000).toFixed(1)}L</td></tr>`).join('');
+        const ctx = document.getElementById('bankChart').getContext('2d');
+        if(bankChartInstance) bankChartInstance.destroy();
+        const top = sorted.slice(0, 5);
+        const others = sorted.slice(5).reduce((a,c) => a+c[1].count, 0);
+        const labels = top.map(x=>x[0]); const data = top.map(x=>x[1].count);
+        if(others>0) { labels.push('Others'); data.push(others); }
+        bankChartInstance = new Chart(ctx, { type: 'doughnut', data: { labels, datasets: [{ data, backgroundColor: chartColors, borderWidth: 0 }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position:'right', labels: { boxWidth: 8, font: {size: 9} } } } } });
+    }
+
+    function renderFlags() {
+        const createRow = (f, i) => `<tr class="bg-white border-b hover:bg-slate-50"><td class="px-2 py-1 font-mono text-slate-500 text-[9px]">${i+1}</td><td class="px-2 py-1 text-slate-600 font-mono">${f.listSrNo}</td><td class="px-2 py-1 truncate max-w-[100px] ${f.colorClass}" title="${f.name}">${f.name}</td><td class="px-2 py-1 font-mono">${f.ifsc}</td><td class="px-2 py-1 font-mono">${f.acc}</td><td class="px-2 py-1 text-right text-xs">${f.gross}</td><td class="px-2 py-1 text-right text-xs text-red-400">${f.deduction}</td><td class="px-2 py-1 text-right text-xs font-bold">${f.net}</td><td class="px-2 py-1 text-[9px] font-bold ${f.colorClass}">${f.issueType}</td><td class="px-2 py-1 text-xs text-slate-500">${formatFileId(f.metaFileName)}</td><td class="px-2 py-1 text-xs text-slate-500 whitespace-nowrap">${f.metaDate}</td></tr>`;
+        const html = state.filteredFlags.map((f, i) => createRow(f, i)).join('');
+        document.getElementById('flags-body').innerHTML = html || '<tr><td colspan="11" class="p-2 text-center text-green-500 text-[10px]">No Duplicate Issues</td></tr>';
+        
+        // Render Modal Body
+        const modalHtml = state.filteredFlags.map((f, i) => `<tr class="bg-white border-b hover:bg-slate-50"><td class="px-4 py-2 font-mono text-slate-500">${i+1}</td><td class="px-4 py-2 text-slate-600">${f.listSrNo}</td><td class="px-4 py-2 font-medium ${f.colorClass}">${f.name}</td><td class="px-4 py-2 font-mono">${f.ifsc}</td><td class="px-4 py-2 font-mono">${f.acc}</td><td class="px-4 py-2 text-right">${f.gross}</td><td class="px-4 py-2 text-right text-red-400">${f.deduction}</td><td class="px-4 py-2 text-right font-bold">${f.net}</td><td class="px-4 py-2 font-bold ${f.colorClass}">${f.issueType}</td><td class="px-4 py-2 text-xs text-slate-500">${f.metaFileName}</td><td class="px-4 py-2 text-xs">${f.district}</td><td class="px-4 py-2 text-xs whitespace-nowrap">${f.metaDate}</td></tr>`).join('');
+        document.getElementById('scrutiny-modal-body').innerHTML = modalHtml || '<tr><td colspan="12" class="p-4 text-center text-green-500 text-sm">No Duplicate Issues Found</td></tr>';
+    }
+
+    function renderTable(data) {
+        const html = data.slice(0, 100).map((d, i) => `<tr class="bg-white border-b hover:bg-slate-50 text-[10px]"><td class="px-3 py-1 font-mono text-slate-500">${i+1}</td><td class="px-3 py-1 font-medium text-slate-900 truncate max-w-[150px]">${highlight(d.name)}</td><td class="px-3 py-1 text-slate-600">${highlight(d.bank)}</td><td class="px-3 py-1 font-mono text-slate-500">${highlight(d.ifsc)}</td><td class="px-3 py-1 font-mono text-slate-500">${highlight(d.acc)}</td><td class="px-3 py-1 text-right text-slate-500">${d.gross}</td><td class="px-3 py-1 text-right text-red-400">-${d.deduction}</td><td class="px-3 py-1 text-right font-bold text-slate-800">${d.net}</td><td class="px-3 py-1 text-xs text-slate-400 truncate max-w-[80px]">${formatFileId(d.metaFileName)}</td></tr>`).join('');
+        document.getElementById('main-table-body').innerHTML = html;
+        document.getElementById('table-footer').innerText = `Showing ${Math.min(100, data.length)} of ${data.length}`;
+    }
+
+    function renderModalTable(data) {
+        document.getElementById('modal-record-count').innerText = `${data.length} Records`;
+        const html = data.map((d, i) => `<tr class="bg-white border-b hover:bg-slate-50 text-xs"><td class="px-4 py-2 font-mono text-slate-500">${i+1}</td><td class="px-4 py-2 text-slate-500">${d.listSrNo}</td><td class="px-4 py-2 font-medium text-slate-900">${highlight(d.name)}</td><td class="px-4 py-2">${d.district}</td><td class="px-4 py-2">${highlight(d.bank)}</td><td class="px-4 py-2 font-mono">${highlight(d.ifsc)}</td><td class="px-4 py-2 font-mono">${highlight(d.acc)}</td><td class="px-4 py-2 text-right">${d.gross}</td><td class="px-4 py-2 text-right text-red-400">${d.deduction}</td><td class="px-4 py-2 text-right font-bold">${d.net}</td><td class="px-4 py-2 text-xs text-slate-400">${d.metaFileName}</td><td class="px-4 py-2 text-xs">${d.metaDate}</td></tr>`).join('');
+        document.getElementById('modal-table-body').innerHTML = html;
+    }
+
+    function highlight(text) {
+        if(!state.currentSearch) return text;
+        return String(text).replace(new RegExp(`(${state.currentSearch})`, 'gi'), '<span class="bg-yellow-200 text-black">$1</span>');
+    }
+
+    function sortTable(k) { 
+        state.sort.key=k; state.sort.dir = state.sort.dir==='asc'?'desc':'asc'; 
+        state.filteredData.sort((a,b) => (a[k]>b[k]?1:-1)*(state.sort.dir==='asc'?1:-1));
+        renderTable(state.filteredData); renderModalTable(state.filteredData);
+    }
+
+    function openScrutinyModal() { scrutinyModal.classList.remove('hidden'); document.body.classList.add('modal-open'); handleScrutinySearch(state.scrutinySearch); }
+    function closeScrutinyModal() { scrutinyModal.classList.add('hidden'); document.body.classList.remove('modal-open'); }
+    
+    function openRecordsModal() { recordsModal.classList.remove('hidden'); document.body.classList.add('modal-open'); document.getElementById('modal-search-input').value = state.currentSearch; renderModalTable(state.filteredData); }
+    function closeRecordsModal() { recordsModal.classList.add('hidden'); document.body.classList.remove('modal-open'); }
+
+    function getDownloadName(ext, type = 'records') {
+        const data = type === 'records' ? state.filteredData : state.filteredFlags;
+        const count = data.length;
+        const gross = data.reduce((s,i) => s + (i.gross || 0), 0);
+        
+        // Extract Representative Data
+        const rep = data[0] || {};
+        const dist = state.selectedDistrict ? state.selectedDistrict.replace(/\s+/g, '_') : 'Export';
+        const fileId = rep.metaFileName ? formatFileId(rep.metaFileName) : 'xxMixed';
+        const dateStr = rep.metaDate || 'NoDate';
+        
+        // Structure: District_FileID_Date_Count Ben_GrossAmt.ext
+        return `${dist}_${fileId}_${dateStr}_${count} Ben_${gross}.${ext}`;
+    }
+
+    // --- Records Exports ---
+    function copyTableData() {
+        let text = "";
+        state.filteredData.forEach((d, i) => { text += `${i+1}\t${d.listSrNo}\t${d.name}\t${d.district}\t${d.bank}\t${d.ifsc}\t'${d.acc}\t${d.gross}\t${d.deduction}\t${d.net}\t${d.metaFileName}\t${d.metaDate}\n`; });
+        execCopy(text);
+    }
+
+    function exportToExcel() {
+        const rows = [['Sr','List Sr','Name','District','Bank','IFSC','Acc','Gross','Ded','Net','File','Date']];
+        state.filteredData.forEach((d,i) => rows.push([i+1,d.listSrNo,d.name,d.district,d.bank,d.ifsc,`'${d.acc}`,d.gross,d.deduction,d.net,d.metaFileName,d.metaDate]));
+        const ws = XLSX.utils.aoa_to_sheet(rows); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "SPARSH_Data"); XLSX.writeFile(wb, getDownloadName('xlsx', 'records'));
+    }
+
+    function exportToHTML() {
+        const data = state.filteredData;
+        const rows = data.map((d,i) => `<tr class="border-b hover:bg-slate-50"><td class="p-2">${i+1}</td><td class="p-2">${d.listSrNo}</td><td class="p-2 font-medium">${d.name}</td><td class="p-2">${d.district}</td><td class="p-2">${d.bank}</td><td class="p-2">${d.ifsc}</td><td class="p-2">${d.acc}</td><td class="p-2 text-right">${d.gross}</td><td class="p-2 text-right">${d.deduction}</td><td class="p-2 text-right font-bold">${d.net}</td><td class="p-2">${d.metaFileName}</td><td class="p-2">${d.metaDate}</td></tr>`).join('');
+        
+        // Calc Stats for Header
+        const totalGross = data.reduce((s,i)=>s+i.gross,0);
+        const totalNet = data.reduce((s,i)=>s+i.net,0);
+        
+        const content = generateEnhancedHtml("Records", rows, data.length, totalGross, totalNet);
+        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([content], {type: 'text/html'})); a.download = getDownloadName('html', 'records'); a.click();
+    }
+
+    // --- Scrutiny Exports ---
+    function copyScrutinyData() {
+        let text = "";
+        state.filteredFlags.forEach((f, i) => { text += `${i+1}\t${f.listSrNo}\t${f.name}\t${f.ifsc}\t'${f.acc}\t${f.gross}\t${f.deduction}\t${f.net}\t${f.issueType}\t${f.metaFileName}\t${f.district}\t${f.metaDate}\n`; });
+        execCopy(text);
+    }
+
+    function exportScrutinyExcel() {
+        const rows = [['Sr','List Sr','Name','IFSC','Acc','Gross','Ded','Net','Issue','File','District','Date']];
+        state.filteredFlags.forEach((f,i) => rows.push([i+1,f.listSrNo,f.name,f.ifsc,`'${f.acc}`,f.gross,f.deduction,f.net,f.issueType,f.metaFileName,f.district,f.metaDate]));
+        const ws = XLSX.utils.aoa_to_sheet(rows); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Scrutiny_Data"); XLSX.writeFile(wb, `Scrutiny_${getDownloadName('xlsx', 'scrutiny')}`);
+    }
+
+    function exportScrutinyHTML() {
+        const data = state.filteredFlags;
+        const rows = data.map((f,i) => `<tr class="border-b hover:bg-slate-50"><td class="p-2">${i+1}</td><td class="p-2">${f.listSrNo}</td><td class="p-2 font-medium ${f.colorClass}">${f.name}</td><td class="p-2">${f.ifsc}</td><td class="p-2">${f.acc}</td><td class="p-2 text-right">${f.gross}</td><td class="p-2 text-right">${f.deduction}</td><td class="p-2 text-right font-bold">${f.net}</td><td class="p-2 font-bold ${f.colorClass}">${f.issueType}</td><td class="p-2">${f.metaFileName}</td><td class="p-2">${f.district}</td><td class="p-2">${f.metaDate}</td></tr>`).join('');
+        const totalGross = data.reduce((s,i)=>s+(i.gross||0),0);
+        const totalNet = data.reduce((s,i)=>s+(i.net||0),0);
+
+        const content = generateEnhancedHtml("Scrutiny Report", rows, data.length, totalGross, totalNet, true);
+        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([content], {type: 'text/html'})); a.download = `Scrutiny_${getDownloadName('html', 'scrutiny')}`; a.click();
+    }
+</script>
+</body>
+</html>
